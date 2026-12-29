@@ -1,0 +1,235 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  scrollbar-gutter: stable;
+}
+
+.sidebar-scroll,
+[class*="overflow-auto"],
+[class*="overflow-scroll"],
+[class*="overflow-y-auto"],
+[class*="overflow-x-auto"] {
+  scroll-behavior: smooth;
+}
+
+/* Match the main page and nested panel scrollbars across browsers. */
+*::-webkit-scrollbar {
+  width: 9px;
+  height: 9px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: #cbd5e1;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    "Noto Sans",
+    "Liberation Sans",
+    Arial,
+    sans-serif,
+    "Apple Color Emoji",
+    "Segoe UI Emoji",
+    "Segoe UI Symbol",
+    "Noto Color Emoji",
+    sans-serif;
+  font-optical-sizing: auto;
+  font-style: normal;
+  font-weight: 500;
+}
+
+button:not(:disabled) {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+table th,
+table td {
+  text-align: center !important;
+  vertical-align: middle;
+}
+
+.payroll-datepicker-popper {
+  z-index: 10000 !important;
+}
+
+.payroll-datepicker-popper .react-datepicker {
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.875rem;
+  background: #fff;
+  box-shadow: 0 16px 40px rgb(15 23 42 / 14%);
+  font-family: inherit;
+  animation: payroll-picker-enter 140ms ease-out;
+}
+
+.payroll-datepicker-popper .react-datepicker__header {
+  border-bottom: 1px solid #f1f5f9;
+  background: #fff;
+  padding: 0;
+}
+
+.payroll-datepicker-popper .react-datepicker__day-name {
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.payroll-datepicker-popper .react-datepicker__day,
+.payroll-datepicker-popper .react-datepicker__month-text {
+  border-radius: 0.55rem;
+  color: #334155;
+}
+
+.payroll-datepicker-popper .react-datepicker__day:hover,
+.payroll-datepicker-popper .react-datepicker__month-text:hover {
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+
+.payroll-datepicker-popper .react-datepicker__day--selected,
+.payroll-datepicker-popper .react-datepicker__day--keyboard-selected,
+.payroll-datepicker-popper .react-datepicker__month-text--selected {
+  background: #2563eb;
+  color: #fff;
+}
+
+.payroll-datepicker-popper .react-datepicker__day--selected:hover,
+.payroll-datepicker-popper .react-datepicker__month-text--selected:hover {
+  background: #1d4ed8;
+  color: #fff;
+}
+
+.payroll-datepicker-popper .react-datepicker__time-container {
+  border-left: 1px solid #f1f5f9;
+}
+
+.payroll-datepicker-popper .react-datepicker__time-list-item--selected {
+  background: #2563eb !important;
+  color: #fff !important;
+  font-weight: 600;
+}
+
+.payroll-datepicker-popper .react-datepicker__time-list-item:hover {
+  background: #eff6ff !important;
+  color: #1d4ed8;
+}
+
+@keyframes payroll-picker-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Professional Sidebar Scrollbar */
+.sidebar-scroll {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #475569 transparent;
+}
+
+.sidebar-scroll::-webkit-scrollbar {
+  width: 7px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  border-color: transparent;
+  background: #475569;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+  background-clip: padding-box;
+}
+
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body:has(.payslip-print-panel) #root {
+    display: none !important;
+  }
+
+  body:has(.payslip-print-panel) [role="dialog"] {
+    position: static !important;
+    z-index: auto !important;
+  }
+
+  body:has(.payslip-print-panel) [role="dialog"] > [aria-hidden="true"] {
+    display: none !important;
+  }
+
+  body:has(.payslip-print-panel) [role="dialog"] > div:not([aria-hidden="true"]) {
+    position: static !important;
+    overflow: visible !important;
+  }
+
+  body:has(.payslip-print-panel) [role="dialog"] > div:not([aria-hidden="true"]) > div {
+    display: block !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+  }
+
+  .payslip-print-panel {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .payslip-print-content {
+    overflow: visible !important;
+  }
+
+  .payslip-print-hidden {
+    display: none !important;
+  }
+
+  .payslip-print-document {
+    padding: 0 !important;
+  }
+}

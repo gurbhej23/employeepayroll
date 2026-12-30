@@ -30,6 +30,7 @@ import {
   StatCard,
   StatusBadge,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatarImage from "../../components/EmployeeAvatar";
@@ -607,6 +608,8 @@ export default function Payroll() {
   const { accessToken } = useAuth();
 
   const [payrolls, setPayrolls] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -643,8 +646,8 @@ export default function Payroll() {
 
     try {
       const [payrollResponse, employeeResponse] = await Promise.all([
-        api.get("/payroll", { headers }),
-        api.get("/employees", { headers }),
+        api.get("/payroll", { headers, params: { page, limit: 10 } }),
+        api.get("/employees", { headers, params: { page: 1, limit: 100 } }),
       ]);
 
       const employeePayload = employeeResponse.data;
@@ -656,6 +659,12 @@ export default function Payroll() {
           [];
 
       setPayrolls(payrollResponse.data?.payrolls || []);
+      setPagination(payrollResponse.data?.pagination || {
+        currentPage: page,
+        limit: 10,
+        totalItems: payrollResponse.data?.count || 0,
+        totalPages: Math.ceil((payrollResponse.data?.count || 0) / 10),
+      });
 
       setEmployees(
         Array.isArray(employeeData)
@@ -675,7 +684,7 @@ export default function Payroll() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, headers]);
+  }, [accessToken, headers, page]);
 
   useEffect(() => {
     let active = true;
@@ -1425,6 +1434,14 @@ export default function Payroll() {
               Payroll Management <span>›</span> Payroll Records
             </span>
           </div>
+        )}
+        {!loading && (
+          <PaginationControls
+            pagination={pagination}
+            itemLabel="payroll records"
+            loading={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 

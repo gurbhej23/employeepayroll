@@ -27,6 +27,7 @@ import {
   StatCard,
   StatusBadge,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
@@ -97,6 +98,8 @@ const humanize = (value) =>
 const MyLeaves = () => {
   const { accessToken } = useAuth();
   const [leaves, setLeaves] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -128,12 +131,21 @@ const MyLeaves = () => {
       else setLoading(true);
 
       try {
-        const response = await api.get("/leaves/my", authConfig);
+        const response = await api.get("/leaves/my", {
+          ...authConfig,
+          params: { page, limit: 10 },
+        });
         if (response.data?.success !== true || !Array.isArray(response.data.leaves)) {
           throw new Error(response.data?.message || "Unexpected leave response.");
         }
 
         setLeaves(response.data.leaves);
+        setPagination(response.data.pagination || {
+          currentPage: page,
+          limit: 10,
+          totalItems: response.data.count || response.data.leaves.length,
+          totalPages: Math.ceil((response.data.count || response.data.leaves.length) / 10),
+        });
         setHasLoaded(true);
         setError("");
       } catch (requestError) {
@@ -148,7 +160,7 @@ const MyLeaves = () => {
         setRefreshing(false);
       }
     },
-    [accessToken, authConfig],
+    [accessToken, authConfig, page],
   );
 
   useEffect(() => {
@@ -652,10 +664,12 @@ const MyLeaves = () => {
           </div>
         )}
 
-        <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <span>Showing {filteredLeaves.length} of {leaves.length} applications</span>
-          <span>Leave Management</span>
-        </div>
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="leave applications"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </section>
 
       <ModalShell

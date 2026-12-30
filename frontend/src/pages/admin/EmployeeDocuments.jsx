@@ -32,6 +32,7 @@ import {
   StatusBadge,
   Textarea,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatar from "../../components/EmployeeAvatar";
@@ -72,6 +73,10 @@ const EmployeeDocuments = () => {
 
   const [documents, setDocuments] = useState([]);
   const [deletedDocuments, setDeletedDocuments] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
+  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -121,15 +126,17 @@ const EmployeeDocuments = () => {
     employee?.employmentInfo?.employeeCode || "N/A";
 
   // Fetch active documents
-  const fetchDocuments = useCallback(async () => {
+  const fetchDocuments = useCallback(async (requestedPage = page) => {
     try {
       setLoading(true);
 
       const response = await api.get("/employee-documents", {
         headers,
+        params: { page: requestedPage, limit: 10 },
       });
 
       setDocuments(response.data.documents || []);
+      setPagination(response.data.pagination || { currentPage: requestedPage, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
     } catch (error) {
       console.error(error);
       showMessage(
@@ -139,18 +146,20 @@ const EmployeeDocuments = () => {
     } finally {
       setLoading(false);
     }
-  }, [headers, showMessage]);
+  }, [headers, showMessage, page]);
 
   // Fetch deleted documents
-  const fetchDeletedDocuments = useCallback(async () => {
+  const fetchDeletedDocuments = useCallback(async (requestedPage = deletedPage) => {
     try {
       setLoading(true);
 
       const response = await api.get("/employee-documents/deleted", {
         headers,
+        params: { page: requestedPage, limit: 10 },
       });
 
       setDeletedDocuments(response.data.documents || []);
+      setDeletedPagination(response.data.pagination || { currentPage: requestedPage, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
     } catch (error) {
       console.error(error);
       showMessage(
@@ -160,7 +169,7 @@ const EmployeeDocuments = () => {
     } finally {
       setLoading(false);
     }
-  }, [headers, showMessage]);
+  }, [headers, showMessage, deletedPage]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -168,9 +177,12 @@ const EmployeeDocuments = () => {
     let active = true;
 
     api
-      .get("/employee-documents", { headers })
+      .get("/employee-documents", { headers, params: { page, limit: 10 } })
       .then((response) => {
-        if (active) setDocuments(response.data.documents || []);
+        if (active) {
+          setDocuments(response.data.documents || []);
+          setPagination(response.data.pagination || { currentPage: page, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -185,9 +197,9 @@ const EmployeeDocuments = () => {
       });
 
     api
-      .get("/employees", { headers })
+      .get("/employees", { headers, params: { page: 1, limit: 100 } })
       .then((response) => {
-        if (active) setEmployees(response.data.employees || []);
+        if (active) setEmployees(response.data.employees || response.data.data || []);
       })
       .catch((error) => {
         if (!active) return;
@@ -198,7 +210,7 @@ const EmployeeDocuments = () => {
     return () => {
       active = false;
     };
-  }, [accessToken, headers, showMessage]);
+  }, [accessToken, headers, showMessage, page]);
 
   useEffect(() => {
     if (!showDeleted || !accessToken) return;
@@ -206,9 +218,12 @@ const EmployeeDocuments = () => {
     let active = true;
 
     api
-      .get("/employee-documents/deleted", { headers })
+      .get("/employee-documents/deleted", { headers, params: { page: deletedPage, limit: 10 } })
       .then((response) => {
-        if (active) setDeletedDocuments(response.data.documents || []);
+        if (active) {
+          setDeletedDocuments(response.data.documents || []);
+          setDeletedPagination(response.data.pagination || { currentPage: deletedPage, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -225,7 +240,7 @@ const EmployeeDocuments = () => {
     return () => {
       active = false;
     };
-  }, [showDeleted, accessToken, headers, showMessage]);
+  }, [showDeleted, accessToken, headers, showMessage, deletedPage]);
 
   // Statistics
   const stats = useMemo(
@@ -763,11 +778,22 @@ const EmployeeDocuments = () => {
           </DataTable>
         )}
 
+        {!loading && (
+          <PaginationControls
+            pagination={showDeleted ? deletedPagination : pagination}
+            itemLabel={showDeleted ? "deleted documents" : "documents"}
+            loading={loading}
+            onPageChange={(nextPage) => showDeleted
+              ? setDeletedPage(nextPage)
+              : setPage(nextPage)}
+          />
+        )}
+
         {/* Table Footer */}
         {!loading && displayDocuments.length > 0 && (
           <div className="px-5 py-4 border-t border-slate-200 bg-slate-50 flex justify-between items-center">
             <p className="text-xs text-slate-500">
-              Showing {displayDocuments.length} records
+              Showing {displayDocuments.length} records on this page
             </p>
 
             <Button

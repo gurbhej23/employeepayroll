@@ -1,6 +1,7 @@
 
 const mongoose = require("mongoose");
 const Holiday = require("../models/Holiday");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // 1. Create Holiday
 const createHoliday = async (req, res) => {
@@ -56,16 +57,24 @@ const createHoliday = async (req, res) => {
 // 2. Get All Active Holidays
 const getAllHolidays = async (req, res) => {
     try {
-        const holidays = await Holiday.find({
+        const filter = {
             isActive: true
-        })
-            .populate("createdBy", "fullName email")
-            .sort({ date: 1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [holidays, totalItems] = await Promise.all([
+            Holiday.find(filter)
+                .populate("createdBy", "fullName email")
+                .sort({ date: 1 })
+                .skip(skip)
+                .limit(limit),
+            Holiday.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: holidays.length,
-            holidays
+            count: totalItems,
+            holidays,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

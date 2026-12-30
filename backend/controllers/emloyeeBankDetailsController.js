@@ -4,6 +4,7 @@ const mongoose = require("mongoose");
 const EmployeeBankDetails = require("../models/EmployeeBankDetails");
 const Employee = require("../models/Employee");
 const User = require("../models/User");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // Hide account number in API responses
 const formatBankDetails = (details) => {
@@ -116,23 +117,25 @@ const addBankDetails = async (req, res) => {
 // ========================================
 const getAllBankDetails = async (req, res) => {
     try {
-        const bankDetails = await EmployeeBankDetails.find({
+        const filter = {
             isDeleted: false
-        })
-            .populate(
-                "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
-            )
-            .populate(
-                "verifiedBy",
-                "fullName email"
-            )
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [bankDetails, totalItems] = await Promise.all([
+            EmployeeBankDetails.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("verifiedBy", "fullName email")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            EmployeeBankDetails.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: bankDetails.length,
-            bankDetails: bankDetails.map(formatBankDetails)
+            count: totalItems,
+            bankDetails: bankDetails.map(formatBankDetails),
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -436,20 +439,25 @@ const deleteBankDetails = async (req, res) => {
 // ========================================
 const getDeletedBankDetails = async (req, res) => {
     try {
-        const bankDetails = await EmployeeBankDetails.find({
+        const filter = {
             isDeleted: true
-        })
-            .populate(
-                "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
-            )
-            .populate("verifiedBy", "fullName email")
-            .sort({ updatedAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [bankDetails, totalItems] = await Promise.all([
+            EmployeeBankDetails.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("verifiedBy", "fullName email")
+                .sort({ updatedAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            EmployeeBankDetails.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: bankDetails.length,
-            bankDetails: bankDetails.map(formatBankDetails)
+            count: totalItems,
+            bankDetails: bankDetails.map(formatBankDetails),
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

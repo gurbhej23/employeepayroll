@@ -41,6 +41,7 @@ import {
   StatCard,
   StatusBadge,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatar from "../../components/EmployeeAvatar";
@@ -190,6 +191,8 @@ const Reports = () => {
   const currentDate = new Date();
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
 
   const [employeeData, setEmployeeData] = useState(null);
   const [attendanceData, setAttendanceData] = useState(null);
@@ -233,6 +236,7 @@ const Reports = () => {
 
       const attendanceParams = {};
       const leaveParams = {};
+      const pageParams = activeTab === "overview" ? undefined : { page, limit: 10 };
 
       if (startDate) {
         attendanceParams.startDate = startDate;
@@ -243,26 +247,43 @@ const Reports = () => {
         attendanceParams.endDate = endDate;
         leaveParams.endDate = endDate;
       }
+      if (activeTab === "attendance" && attendanceStatus !== "ALL") {
+        attendanceParams.status = attendanceStatus;
+      }
+      if (activeTab === "leaves" && leaveStatus !== "ALL") {
+        leaveParams.status = leaveStatus;
+      }
 
       const [employees, attendance, leaves, payroll, departments] =
         await Promise.all([
-          api.get("/reports/employees", { headers }),
+          api.get("/reports/employees", {
+            headers,
+            params: {
+              ...(activeTab === "employees" && employeeStatus !== "ALL" ? { status: employeeStatus } : {}),
+              ...(activeTab === "employees" ? pageParams : {}),
+            },
+          }),
           api.get("/reports/attendance", {
             headers,
-            params: attendanceParams,
+            params: { ...attendanceParams, ...(activeTab === "attendance" ? pageParams : {}) },
           }),
           api.get("/reports/leaves", {
             headers,
-            params: leaveParams,
+            params: { ...leaveParams, ...(activeTab === "leaves" ? pageParams : {}) },
           }),
           api.get("/reports/payroll", {
             headers,
             params: {
               month: selectedMonth,
               year: selectedYear,
+              ...(activeTab === "payroll" && payrollStatus !== "ALL" ? { status: payrollStatus } : {}),
+              ...(activeTab === "payroll" ? pageParams : {}),
             },
           }),
-          api.get("/reports/departments", { headers }),
+          api.get("/reports/departments", {
+            headers,
+            params: activeTab === "departments" ? pageParams : undefined,
+          }),
         ]);
 
       setEmployeeData(employees.data);
@@ -270,6 +291,22 @@ const Reports = () => {
       setLeaveData(leaves.data);
       setPayrollData(payroll.data);
       setDepartmentData(departments.data);
+      const activeReport = {
+        employees: employees.data,
+        attendance: attendance.data,
+        leaves: leaves.data,
+        payroll: payroll.data,
+        departments: departments.data,
+      }[activeTab];
+      if (activeReport) {
+        const totalItems = activeReport.totalRecords ?? 0;
+        setPagination(activeReport.pagination || {
+          currentPage: page,
+          limit: 10,
+          totalItems,
+          totalPages: Math.ceil(totalItems / 10),
+        });
+      }
     } catch (err) {
       console.error("Reports fetching error:", err);
 
@@ -282,10 +319,16 @@ const Reports = () => {
     }
   }, [
     accessToken,
+    activeTab,
+    page,
     startDate,
     endDate,
     selectedMonth,
     selectedYear,
+    employeeStatus,
+    attendanceStatus,
+    leaveStatus,
+    payrollStatus,
     setLoading,
     setError,
     setEmployeeData,
@@ -728,6 +771,7 @@ const Reports = () => {
               key={tab.id}
               onClick={() => {
                 setActiveTab(tab.id);
+                setPage(1);
                 setSearch("");
               }}
               className={`rounded-lg px-3 py-2 text-xs font-semibold transition ${
@@ -1021,6 +1065,7 @@ const Reports = () => {
               ))
             )}
           </TableWrapper>
+          <PaginationControls pagination={pagination} itemLabel="employees" loading={loading} onPageChange={setPage} />
         </div>
       )}
 
@@ -1132,6 +1177,7 @@ const Reports = () => {
               ))
             )}
           </TableWrapper>
+          <PaginationControls pagination={pagination} itemLabel="attendance records" loading={loading} onPageChange={setPage} />
         </div>
       )}
 
@@ -1210,6 +1256,7 @@ const Reports = () => {
               ))
             )}
           </TableWrapper>
+          <PaginationControls pagination={pagination} itemLabel="leave requests" loading={loading} onPageChange={setPage} />
         </div>
       )}
 
@@ -1301,6 +1348,7 @@ const Reports = () => {
               ))
             )}
           </TableWrapper>
+          <PaginationControls pagination={pagination} itemLabel="payroll records" loading={loading} onPageChange={setPage} />
         </div>
       )}
 
@@ -1368,6 +1416,7 @@ const Reports = () => {
               ))
             )}
           </TableWrapper>
+          <PaginationControls pagination={pagination} itemLabel="departments" loading={loading} onPageChange={setPage} />
         </div>
       )}
 

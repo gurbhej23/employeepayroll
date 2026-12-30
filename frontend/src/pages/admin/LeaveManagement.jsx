@@ -16,25 +16,28 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { Button, Card, DataTable, Input, Notice, Select, StatCard } from "../../components/ui";
+import { Button, Card, DataTable, Input, Notice, Select, StatCard, PaginationControls } from "../../components/ui";
 import IconButton from "../../components/ui/IconButton";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatar from "../../components/EmployeeAvatar";
 
-const requestLeaves = async (accessToken) => {
+const requestLeaves = async (accessToken, page = 1) => {
   const response = await api.get("/leaves", {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
+    params: { page, limit: 10 },
   });
 
-  return response.data.leaves || [];
+  return response.data;
 };
 
 const LeaveManagement = () => {
   const { accessToken } = useAuth();
 
   const [leaves, setLeaves] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -57,8 +60,9 @@ const LeaveManagement = () => {
     if (!accessToken) return;
 
     try {
-      const records = await requestLeaves(accessToken);
-      setLeaves(records);
+      const response = await requestLeaves(accessToken, page);
+      setLeaves(response.leaves || []);
+      setPagination(response.pagination || { currentPage: page, limit: 10, totalItems: response.count || 0, totalPages: Math.ceil((response.count || 0) / 10) });
       setError("");
     } catch (err) {
       console.error("Leave fetch error:", err);
@@ -82,10 +86,11 @@ const LeaveManagement = () => {
 
     let active = true;
 
-    requestLeaves(accessToken)
-      .then((records) => {
+    requestLeaves(accessToken, page)
+      .then((response) => {
         if (!active) return;
-        setLeaves(records);
+        setLeaves(response.leaves || []);
+        setPagination(response.pagination || { currentPage: page, limit: 10, totalItems: response.count || 0, totalPages: Math.ceil((response.count || 0) / 10) });
         setError("");
       })
       .catch((error) => {
@@ -102,7 +107,7 @@ const LeaveManagement = () => {
     return () => {
       active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, page]);
 
   // Notification
   const showNotification = (message, type = "success") => {
@@ -573,12 +578,11 @@ const LeaveManagement = () => {
 
         {/* Table Footer */}
         {!loading && !error && (
-          <div className="border-t border-slate-200 bg-slate-50/50 px-5 py-3 sm:px-6">
-            <p className="text-xs tabular-nums text-slate-500">
-              Showing {filteredLeaves.length} of {leaves.length} leave
-              applications
-            </p>
-          </div>
+          <PaginationControls
+            pagination={pagination}
+            itemLabel="leave applications"
+            onPageChange={setPage}
+          />
         )}
       </Card>
 

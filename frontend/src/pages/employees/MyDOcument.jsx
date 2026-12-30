@@ -17,7 +17,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { IconButton, Select, StatCard } from "../../components/ui";
+import { IconButton, Select, StatCard, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 const documentTypes = [
@@ -68,6 +68,8 @@ const MyDocuments = () => {
   const { accessToken } = useAuth();
 
   const [documents, setDocuments] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
 
@@ -96,9 +98,16 @@ const MyDocuments = () => {
 
       const response = await api.get("/employee-documents/my", {
         headers: { Authorization: `Bearer ${accessToken}` },
+        params: { page, limit: 10 },
       });
 
       setDocuments(response.data.documents || []);
+      setPagination(response.data.pagination || {
+        currentPage: page,
+        limit: 10,
+        totalItems: response.data.count || 0,
+        totalPages: Math.ceil((response.data.count || 0) / 10),
+      });
     } catch (error) {
       showToast(
         error.response?.data?.message || "Failed to load documents",
@@ -107,7 +116,7 @@ const MyDocuments = () => {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, showToast]);
+  }, [accessToken, showToast, page]);
 
   useEffect(() => {
     if (!accessToken) return undefined;
@@ -599,6 +608,12 @@ const MyDocuments = () => {
         <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3.5 text-xs text-slate-500 sm:px-6">
           Showing <span className="font-semibold text-slate-700 tabular-nums">{filteredDocuments.length}</span> of <span className="font-semibold text-slate-700 tabular-nums">{documents.length}</span> documents
         </div>
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="documents"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </section>
 
       {/* Upload Modal */}

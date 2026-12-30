@@ -14,7 +14,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
-import { Select, StatCard } from "../../components/ui";
+import { Select, StatCard, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 const HOLIDAY_TYPES = [
@@ -84,6 +84,9 @@ const MyHolidays = () => {
   const { accessToken } = useAuth();
 
   const [holidays, setHolidays] = useState([]);
+  const [tableHolidays, setTableHolidays] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -103,13 +106,20 @@ const MyHolidays = () => {
       setLoading(true);
       setError("");
 
-      const response = await api.get("/holidays", {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      });
+      const headers = { Authorization: `Bearer ${accessToken}` };
+      const [calendarResponse, tableResponse] = await Promise.all([
+        api.get("/holidays", { headers, params: { page: 1, limit: 100 } }),
+        api.get("/holidays", { headers, params: { page, limit: 10 } }),
+      ]);
 
-      setHolidays(response.data.holidays || []);
+      setHolidays(calendarResponse.data.holidays || []);
+      setTableHolidays(tableResponse.data.holidays || []);
+      setPagination(tableResponse.data.pagination || {
+        currentPage: page,
+        limit: 10,
+        totalItems: tableResponse.data.count || 0,
+        totalPages: Math.ceil((tableResponse.data.count || 0) / 10),
+      });
     } catch (err) {
       console.error("Fetch holidays error:", err);
 
@@ -120,7 +130,7 @@ const MyHolidays = () => {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, setError, setHolidays, setLoading]);
+  }, [accessToken, page]);
 
   useEffect(() => {
     if (!accessToken) return undefined;
@@ -143,7 +153,7 @@ const MyHolidays = () => {
   });
 
   const filteredHolidays = useMemo(() => {
-    return holidays
+    return tableHolidays
       .filter((holiday) => {
         const matchesSearch =
           holiday.name?.toLowerCase().includes(search.toLowerCase()) ||
@@ -158,7 +168,7 @@ const MyHolidays = () => {
         (a, b) =>
           new Date(a.date).getTime() - new Date(b.date).getTime()
       );
-  }, [holidays, search, selectedType]);
+  }, [tableHolidays, search, selectedType]);
 
   const monthHolidays = useMemo(() => {
     const year = currentMonth.getFullYear();
@@ -520,7 +530,7 @@ const MyHolidays = () => {
                 </thead>
 
                 <tbody className="divide-y divide-slate-100">
-                  {filteredHolidays.map((holiday) => (
+              {filteredHolidays.map((holiday) => (
                     <tr
                       key={holiday._id}
                       className="transition hover:bg-slate-50"
@@ -587,9 +597,12 @@ const MyHolidays = () => {
               </table>
             </div>
 
-            <div className="border-t border-slate-100 bg-slate-50/40 px-5 py-3.5 text-xs text-slate-500 sm:px-6">
-              Showing <span className="font-semibold text-slate-700 tabular-nums">{filteredHolidays.length}</span> of <span className="font-semibold text-slate-700 tabular-nums">{holidays.length}</span> holidays
-            </div>
+            <PaginationControls
+              pagination={pagination}
+              itemLabel="holidays"
+              loading={loading}
+              onPageChange={setPage}
+            />
           </section>
         </>
       )}

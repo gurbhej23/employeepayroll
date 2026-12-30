@@ -50,14 +50,14 @@ const AdminDashboard = () => {
       attendanceResponse,
       leaveResponse,
     ] = await Promise.all([
-      api.get("/employees", config),
+      api.get("/employees?page=1&limit=100", config),
       api.get("/employees/pending", config),
       api.get("/payroll", config),
       api.get("/attendance/all-attendance", config),
       api.get("/leaves", config),
     ]);
 
-    const employees = employeeResponse.data.employees || [];
+    const employees = employeeResponse.data.data || employeeResponse.data.employees || [];
     const activeCount = employees.filter(
       (employee) => employee.employmentInfo?.employmentStatus === "ACTIVE",
     ).length;
@@ -101,7 +101,10 @@ const AdminDashboard = () => {
     ).length;
 
     return {
-      totalEmployees: employeeResponse.data.totalEmployees ?? employees.length,
+      totalEmployees:
+        employeeResponse.data.pagination?.totalEmployees ??
+        employeeResponse.data.totalEmployees ??
+        employees.length,
       activeEmployee: activeCount,
       pendingEmployee: pendingEmployeeCount,
       monthlyPayroll,

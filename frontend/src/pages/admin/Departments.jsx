@@ -25,6 +25,7 @@ import {
   Card,
   ConfirmDialog,
   DataTable,
+  PaginationControls,
   Input,
   Select,
   StatCard,
@@ -352,6 +353,8 @@ export default function Departments() {
 
   const [departments, setDepartments] = useState([]);
   const [deletedDepartments, setDeletedDepartments] = useState([]);
+  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -394,9 +397,11 @@ export default function Departments() {
       if (activeTab === "deleted") {
         const response = await api.get("/departments/deleted", {
           headers,
+          params: { page: deletedPage, limit: 10 },
         });
 
         setDeletedDepartments(response.data.departments || []);
+        setDeletedPagination(response.data.pagination || { currentPage: deletedPage, limit: 10, totalItems: response.data.totalDepartments || 0, totalPages: Math.ceil((response.data.totalDepartments || 0) / 10) });
       } else {
         const response = await api.get("/departments", {
           headers,
@@ -420,7 +425,7 @@ export default function Departments() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, activeTab, headers, page, search, statusFilter]);
+  }, [accessToken, activeTab, headers, page, search, statusFilter, deletedPage]);
 
   // Fetch employees for department head selection
   const fetchEmployees = useCallback(async () => {
@@ -434,7 +439,7 @@ export default function Departments() {
         },
       });
 
-      const employeeList = response.data.employees || [];
+      const employeeList = response.data.employees || response.data.data || [];
 
       setEmployees(
         employeeList.filter(
@@ -751,7 +756,6 @@ export default function Departments() {
             </div>
           </div>
         )}
-
         {/* Department Table */}
         <DataTable minWidth="min-w-[850px]">
           <thead className="bg-slate-50">
@@ -924,6 +928,15 @@ export default function Departments() {
             )}
           </tbody>
         </DataTable>
+
+        {activeTab === "deleted" && (
+          <PaginationControls
+            pagination={deletedPagination}
+            itemLabel="deleted departments"
+            loading={loading}
+            onPageChange={setDeletedPage}
+          />
+        )}
 
         {/* Pagination */}
         {activeTab === "active" && (

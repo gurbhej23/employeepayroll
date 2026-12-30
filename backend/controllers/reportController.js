@@ -3,6 +3,7 @@ const Employee = require("../models/Employee");
 const Attendance = require("../models/Attendance");
 const Leave = require("../models/Leave");
 const Payroll = require("../models/Payroll");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // Helper: create a date range
 const getDateRange = (startDate, endDate, field) => {
@@ -54,10 +55,17 @@ const getEmployeeReport = async (req, res) => {
             filter["employmentInfo.employmentStatus"] = status.toUpperCase();
         }
 
-        const employees = await Employee.find(filter)
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const { page, limit, skip } = getPagination(req.query);
+        let employeeQuery = Employee.find(filter)
             .populate("employmentInfo.departmentId")
             .populate("employmentInfo.reportingManagerId")
             .sort({ createdAt: -1 });
+        if (paginationRequested) employeeQuery = employeeQuery.skip(skip).limit(limit);
+        const [employees, totalRecords] = await Promise.all([
+            employeeQuery,
+            Employee.countDocuments(filter)
+        ]);
 
         const summary = await Employee.aggregate([
             {
@@ -93,8 +101,9 @@ const getEmployeeReport = async (req, res) => {
                     .reduce((total, count) => total + count, 0),
                 ...statusCounts
             },
-            totalRecords: employees.length,
-            employees
+            totalRecords,
+            employees,
+            ...(paginationRequested ? { pagination: getPaginationMeta(page, limit, totalRecords) } : {})
         });
 
     } catch (error) {
@@ -127,12 +136,22 @@ const getAttendanceReport = async (req, res) => {
             }
         }
 
-        const attendance = await Attendance.find(filter)
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const { page, limit, skip } = getPagination(req.query);
+        let attendanceQuery = Attendance.find(filter)
             .populate({
                 path: "employeeId",
                 select: "profileImage personalInfo employmentInfo"
             })
             .sort({ attendanceDate: -1 });
+        if (paginationRequested) attendanceQuery = attendanceQuery.skip(skip).limit(limit);
+        const [attendance, totalRecords] = await Promise.all([
+            attendanceQuery,
+            Attendance.countDocuments(filter)
+        ]);
+        const summaryRecords = paginationRequested
+            ? await Attendance.find(filter).select("status isLate workingHours overtimeHours").lean()
+            : attendance;
 
         const statusCounts = {
             PRESENT: 0,
@@ -146,7 +165,7 @@ const getAttendanceReport = async (req, res) => {
         let totalWorkingHours = 0;
         let totalOvertimeHours = 0;
 
-        attendance.forEach(record => {
+        summaryRecords.forEach(record => {
             if (record.status !== "LATE" && statusCounts[record.status] !== undefined) {
                 statusCounts[record.status] += 1;
             }
@@ -159,13 +178,14 @@ const getAttendanceReport = async (req, res) => {
             success: true,
             message: "Attendance report fetched successfully",
             summary: {
-                totalRecords: attendance.length,
+                totalRecords,
                 ...statusCounts,
                 totalWorkingHours,
                 totalOvertimeHours
             },
-            totalRecords: attendance.length,
-            attendance
+            totalRecords,
+            attendance,
+            ...(paginationRequested ? { pagination: getPaginationMeta(page, limit, totalRecords) } : {})
         });
 
     } catch (error) {
@@ -198,13 +218,20 @@ const getLeaveReport = async (req, res) => {
             filter.leaveType = leaveType.toUpperCase();
         }
 
-        const leaves = await Leave.find(filter)
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const { page, limit, skip } = getPagination(req.query);
+        let leaveQuery = Leave.find(filter)
             .populate({
                 path: "employeeId",
                 select: "profileImage personalInfo employmentInfo"
             })
             .populate("approvedBy", "fullName email")
             .sort({ startDate: -1 });
+        if (paginationRequested) leaveQuery = leaveQuery.skip(skip).limit(limit);
+        const [leaves, totalRecords] = await Promise.all([
+            leaveQuery,
+            Leave.countDocuments(filter)
+        ]);
 
         const summary = await Leave.aggregate([
             { $match: filter },
@@ -235,12 +262,13 @@ const getLeaveReport = async (req, res) => {
             success: true,
             message: "Leave report fetched successfully",
             summary: {
-                totalLeaves: leaves.length,
+                totalLeaves: totalRecords,
                 ...statusCounts,
                 totalLeaveDays
             },
-            totalRecords: leaves.length,
-            leaves
+            totalRecords,
+            leaves,
+            ...(paginationRequested ? { pagination: getPaginationMeta(page, limit, totalRecords) } : {})
         });
 
     } catch (error) {
@@ -295,7 +323,9 @@ const getPayrollReport = async (req, res) => {
             filter.status = status.toUpperCase();
         }
 
-        const payrolls = await Payroll.find(filter)
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const { page, limit, skip } = getPagination(req.query);
+        let payrollQuery = Payroll.find(filter)
             .populate({
                 path: "employeeId",
                 select: "profileImage personalInfo employmentInfo"
@@ -304,6 +334,11 @@ const getPayrollReport = async (req, res) => {
             .populate("generatedBy", "fullName email")
             .populate("approvedBy", "fullName email")
             .sort({ year: -1, month: -1 });
+        if (paginationRequested) payrollQuery = payrollQuery.skip(skip).limit(limit);
+        const [payrolls, totalRecords] = await Promise.all([
+            payrollQuery,
+            Payroll.countDocuments(filter)
+        ]);
 
         const summary = await Payroll.aggregate([
             { $match: filter },
@@ -341,14 +376,15 @@ const getPayrollReport = async (req, res) => {
             success: true,
             message: "Payroll report fetched successfully",
             summary: {
-                totalPayrolls: payrolls.length,
+                totalPayrolls: totalRecords,
                 ...statusCounts,
                 grossSalary,
                 totalDeductions,
                 netSalary
             },
-            totalRecords: payrolls.length,
-            payrolls
+            totalRecords,
+            payrolls,
+            ...(paginationRequested ? { pagination: getPaginationMeta(page, limit, totalRecords) } : {})
         });
 
     } catch (error) {
@@ -407,16 +443,23 @@ const getDepartmentReport = async (req, res) => {
             }
         });
 
-        const departments = Object.values(departmentMap);
+        const allDepartments = Object.values(departmentMap);
+        const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
+        const { page, limit, skip } = getPagination(req.query);
+        const departments = paginationRequested
+            ? allDepartments.slice(skip, skip + limit)
+            : allDepartments;
 
         res.status(200).json({
             success: true,
             message: "Department report fetched successfully",
             summary: {
-                totalDepartments: departments.length,
+                totalDepartments: allDepartments.length,
                 totalEmployees: employees.length
             },
-            departments
+            departments,
+            totalRecords: allDepartments.length,
+            ...(paginationRequested ? { pagination: getPaginationMeta(page, limit, allDepartments.length) } : {})
         });
 
     } catch (error) {

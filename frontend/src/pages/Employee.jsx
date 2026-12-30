@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Users,
@@ -35,6 +36,7 @@ import {
   Input,
   IconButton,
   ToastNotice,
+  PaginationControls,
 } from "../components/ui";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import EmployeeAvatar from "../components/EmployeeAvatar";
@@ -66,7 +68,13 @@ const Employees = () => {
   const [departments, setDepartments] = useState([]);
 
   const [showDeleted, setShowDeleted] = useState(false);
+
+  // SEARCH AND FILTER STATES
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [employmentStatusFilter, setEmploymentStatusFilter] = useState("");
+  const [employmentTypeFilter, setEmploymentTypeFilter] = useState("");
 
   // SERVER-SIDE PAGINATION
   const [pagination, setPagination] = useState({
@@ -77,6 +85,8 @@ const Employees = () => {
     hasNextPage: false,
     hasPrevPage: false,
   });
+  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 5, totalItems: 0, totalPages: 0 });
+  const [pendingPagination, setPendingPagination] = useState({ currentPage: 1, limit: 5, totalItems: 0, totalPages: 0 });
 
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -116,6 +126,14 @@ const Employees = () => {
     [accessToken],
   );
 
+  // ACTIVE SERVER FILTERS
+  const activeFilters = {
+    search: debouncedSearch,
+    departmentId: departmentFilter,
+    employmentStatus: employmentStatusFilter,
+    employmentType: employmentTypeFilter,
+  };
+
   // NOTIFICATION
   const showNotification = useCallback((type, message) => {
     setNotification({ type, message });
@@ -124,6 +142,16 @@ const Employees = () => {
       setNotification(null);
     }, 3500);
   }, []);
+
+  // DEBOUNCE SEARCH
+  // API request happens 500ms after the user stops typing.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search.trim());
+    }, 500);
+
+    return () => clearTimeout(timer);
+  }, [search]);
 
   // EMPLOYEE NAME
   const getEmployeeName = (employee) => {
@@ -174,14 +202,35 @@ const Employees = () => {
     return department;
   };
 
-  // FETCH EMPLOYEES WITH PAGINATION
+  // FETCH EMPLOYEES WITH SERVER-SIDE SEARCH, FILTERS AND PAGINATION
   const fetchEmployees = useCallback(
-    async (page = 1) => {
+    async (page = 1, filters = {}) => {
       setPageLoading(true);
 
       try {
+        const params = new URLSearchParams();
+
+        params.append("page", page);
+        params.append("limit", 5);
+
+        if (filters.search) {
+          params.append("search", filters.search);
+        }
+
+        if (filters.departmentId) {
+          params.append("departmentId", filters.departmentId);
+        }
+
+        if (filters.employmentStatus) {
+          params.append("employmentStatus", filters.employmentStatus);
+        }
+
+        if (filters.employmentType) {
+          params.append("employmentType", filters.employmentType);
+        }
+
         const [response, departmentResponse] = await Promise.all([
-          api.get(`/employees?page=${page}&limit=5`, authConfig),
+          api.get(`/employees?${params.toString()}`, authConfig),
           api.get("/departments?limit=100", authConfig).catch((error) => {
             console.error("Fetch departments error:", error);
             return null;
@@ -223,6 +272,8 @@ const Employees = () => {
         setEmployeeList(employees);
         setPagination(nextPagination);
 
+        // These two counts are for the currently loaded page.
+        // The total employee count comes from the backend.
         setStats((previous) => ({
           ...previous,
           totalEmployees,
@@ -250,14 +301,20 @@ const Employees = () => {
   );
 
   // FETCH PENDING EMPLOYEES
-  const fetchPendingEmployees = useCallback(async () => {
+  const fetchPendingEmployees = useCallback(async (page = 1) => {
     try {
-      const response = await api.get("/employees/pending", authConfig);
+      const response = await api.get(`/employees/pending?page=${page}&limit=5`, authConfig);
 
       const employees = response.data.employees || [];
       const pendingCount = response.data.count ?? employees.length;
 
       setPendingEmployees(employees);
+      setPendingPagination(response.data.pagination || {
+        currentPage: page,
+        limit: 5,
+        totalItems: pendingCount,
+        totalPages: Math.ceil(pendingCount / 5),
+      });
 
       setStats((previous) => ({
         ...previous,
@@ -269,10 +326,17 @@ const Employees = () => {
   }, [authConfig]);
 
   // FETCH DELETED EMPLOYEES
-  const fetchDeletedEmployees = async () => {
+  const fetchDeletedEmployees = async (page = 1) => {
+    setPageLoading(true);
     try {
-      const response = await api.get("/employees/deleted", authConfig);
+      const response = await api.get(`/employees/deleted?page=${page}&limit=5`, authConfig);
       setDeletedEmployees(response.data.employees || []);
+      setDeletedPagination(response.data.pagination || {
+        currentPage: response.data.currentPage || page,
+        limit: 5,
+        totalItems: response.data.totalEmployees || 0,
+        totalPages: response.data.totalPages || 0,
+      });
     } catch (error) {
       console.error("Fetch deleted employees error:", error);
 
@@ -280,25 +344,43 @@ const Employees = () => {
         "error",
         error.response?.data?.message || "Failed to fetch deleted employees.",
       );
+    } finally {
+      setPageLoading(false);
     }
   };
 
   // REFRESH EMPLOYEES
   const refreshEmployees = async () => {
-    await fetchEmployees(pagination.currentPage);
+    await fetchEmployees(pagination.currentPage, activeFilters);
   };
 
-  // INITIAL LOAD
+  // INITIAL LOAD: PENDING EMPLOYEES
   useEffect(() => {
     if (!accessToken) return;
 
-    const loadData = async () => {
-      await fetchEmployees(1);
-      await fetchPendingEmployees();
-    };
+    fetchPendingEmployees();
+  }, [accessToken, fetchPendingEmployees]);
 
-    void loadData();
-  }, [accessToken, fetchEmployees, fetchPendingEmployees]);
+  // LOAD EMPLOYEES WHEN SEARCH OR FILTERS CHANGE
+  useEffect(() => {
+    if (!accessToken || showDeleted) return;
+
+    // Every new search/filter starts from page 1.
+    fetchEmployees(1, {
+      search: debouncedSearch,
+      departmentId: departmentFilter,
+      employmentStatus: employmentStatusFilter,
+      employmentType: employmentTypeFilter,
+    });
+  }, [
+    accessToken,
+    showDeleted,
+    debouncedSearch,
+    departmentFilter,
+    employmentStatusFilter,
+    employmentTypeFilter,
+    fetchEmployees,
+  ]);
 
   // ADD EMPLOYEE
   const handleAddEmployee = async (e) => {
@@ -322,7 +404,10 @@ const Employees = () => {
       setShowModal(false);
       setFormData(initialFormData);
 
-      await Promise.all([fetchEmployees(1), fetchPendingEmployees()]);
+      await Promise.all([
+        fetchEmployees(1, activeFilters),
+        fetchPendingEmployees(),
+      ]);
 
       showNotification(
         "success",
@@ -478,7 +563,10 @@ const Employees = () => {
 
       setDeleteTarget(null);
 
-      await refreshEmployees();
+      await Promise.all([
+        refreshEmployees(),
+        fetchDeletedEmployees(),
+      ]);
 
       showNotification("success", "Employee deleted successfully.");
     } catch (error) {
@@ -508,7 +596,10 @@ const Employees = () => {
 
       setRestoreTarget(null);
 
-      await Promise.all([refreshEmployees(), fetchDeletedEmployees()]);
+      await Promise.all([
+        refreshEmployees(),
+        fetchDeletedEmployees(),
+      ]);
 
       showNotification("success", "Employee restored successfully.");
     } catch (error) {
@@ -531,27 +622,22 @@ const Employees = () => {
 
     setShowDeleted((previous) => !previous);
     setSearch("");
+    setDebouncedSearch("");
+    setDepartmentFilter("");
+    setEmploymentStatusFilter("");
+    setEmploymentTypeFilter("");
   };
 
-  // SEARCH FILTERS
-  const filteredEmployees = useMemo(() => {
-    return employeeList.filter((employee) => {
-      const name = getEmployeeName(employee).toLowerCase();
-      const code = (employee.employmentInfo?.employeeCode || "").toLowerCase();
-      const email = (employee.personalInfo?.workEmail || "").toLowerCase();
-      const query = search.toLowerCase();
-
-      return (
-        name.includes(query) || code.includes(query) || email.includes(query)
-      );
-    });
-  }, [employeeList, search]);
-
+  // DELETED EMPLOYEES LOCAL SEARCH
   const filteredDeletedEmployees = useMemo(() => {
     return deletedEmployees.filter((employee) => {
       const name = getEmployeeName(employee).toLowerCase();
-      const code = (employee.employmentInfo?.employeeCode || "").toLowerCase();
-      const email = (employee.personalInfo?.workEmail || "").toLowerCase();
+      const code = (
+        employee.employmentInfo?.employeeCode || ""
+      ).toLowerCase();
+      const email = (
+        employee.personalInfo?.workEmail || ""
+      ).toLowerCase();
       const query = search.toLowerCase();
 
       return (
@@ -560,11 +646,16 @@ const Employees = () => {
     });
   }, [deletedEmployees, search]);
 
+  // PENDING EMPLOYEES LOCAL SEARCH
   const filteredPendingEmployees = useMemo(() => {
     return pendingEmployees.filter((employee) => {
       const name = getEmployeeName(employee).toLowerCase();
-      const code = (employee.employmentInfo?.employeeCode || "").toLowerCase();
-      const email = (employee.personalInfo?.workEmail || "").toLowerCase();
+      const code = (
+        employee.employmentInfo?.employeeCode || ""
+      ).toLowerCase();
+      const email = (
+        employee.personalInfo?.workEmail || ""
+      ).toLowerCase();
       const query = search.toLowerCase();
 
       return (
@@ -575,13 +666,25 @@ const Employees = () => {
 
   // REFRESH BUTTON
   const handleRefresh = async () => {
-    await Promise.all([refreshEmployees(), fetchPendingEmployees()]);
+    await Promise.all([
+      refreshEmployees(),
+      fetchPendingEmployees(),
+    ]);
 
     if (showDeleted) {
       await fetchDeletedEmployees();
     }
 
     showNotification("success", "Employee list refreshed.");
+  };
+
+  // CLEAR FILTERS
+  const handleClearFilters = () => {
+    setSearch("");
+    setDebouncedSearch("");
+    setDepartmentFilter("");
+    setEmploymentStatusFilter("");
+    setEmploymentTypeFilter("");
   };
 
   return (
@@ -637,7 +740,7 @@ const Employees = () => {
           <StatCard
             title="Active Employees"
             value={stats.activeEmployees}
-            description="Currently active employees"
+            description="Active employees on current page"
             icon={UserCheck}
             color="green"
             accent
@@ -646,7 +749,7 @@ const Employees = () => {
           <StatCard
             title="Inactive Employees"
             value={stats.inactiveEmployees}
-            description="Not currently active"
+            description="Inactive employees on current page"
             icon={UserX}
             color="amber"
             accent
@@ -666,33 +769,91 @@ const Employees = () => {
       {/* EMPLOYEE DIRECTORY */}
       <Card className="overflow-hidden">
         {/* TABLE HEADER */}
-        <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">
-              {showDeleted ? "Deleted Employee Records" : "Employee Directory"}
-            </h2>
+        <div className="border-b border-slate-200 p-5">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                {showDeleted ? "Deleted Employee Records" : "Employee Directory"}
+              </h2>
 
-            <p className="mt-1 text-sm text-slate-500">
-              {showDeleted
-                ? "Restore employee records when required."
-                : "View and manage all employee information."}
-            </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {showDeleted
+                  ? "Restore employee records when required."
+                  : "Search and filter employee information."}
+              </p>
+            </div>
+
+            <div className="relative w-full sm:max-w-xs">
+              <Search
+                size={18}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+
+              <Input
+                type="text"
+                placeholder="Search name, email or code..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full bg-slate-50 py-2.5 pl-10 pr-4 focus:bg-white"
+              />
+            </div>
           </div>
 
-          <div className="relative w-full sm:max-w-xs">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
+          {/* SERVER-SIDE FILTERS */}
+          {!showDeleted && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <SelectField
+                label="Department"
+                value={departmentFilter}
+                onChange={setDepartmentFilter}
+                options={[
+                  { label: "All Departments", value: "" },
+                  ...departments.map((department) => ({
+                    value: department._id,
+                    label: department.departmentName || department.name,
+                  })),
+                ]}
+              />
 
-            <Input
-              type="text"
-              placeholder="Search employees..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-slate-50 py-2.5 pl-10 pr-4 focus:bg-white"
-            />
-          </div>
+              <SelectField
+                label="Employment Status"
+                value={employmentStatusFilter}
+                onChange={setEmploymentStatusFilter}
+                options={[
+                  { label: "All Statuses", value: "" },
+                  { label: "Active", value: "ACTIVE" },
+                  { label: "Inactive", value: "INACTIVE" },
+                  { label: "Terminated", value: "TERMINATED" },
+                ]}
+              />
+
+              <SelectField
+                label="Employment Type"
+                value={employmentTypeFilter}
+                onChange={setEmploymentTypeFilter}
+                options={[
+                  { label: "All Types", value: "" },
+                  { label: "Full Time", value: "FULL_TIME" },
+                  { label: "Part Time", value: "PART_TIME" },
+                  { label: "Contract", value: "CONTRACT" },
+                  { label: "Intern", value: "INTERN" },
+                ]}
+              />
+
+              <div className="flex items-end">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleClearFilters}
+                  className="w-full"
+                >
+                  <X size={15} />
+                  Clear Filters
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* TABLE */}
@@ -730,7 +891,7 @@ const Employees = () => {
               <tbody className="divide-y divide-slate-100">
                 {(showDeleted
                   ? filteredDeletedEmployees
-                  : filteredEmployees
+                  : employeeList
                 ).map((employee) => {
                   const personal = employee.personalInfo || {};
                   const employment = employee.employmentInfo || {};
@@ -742,7 +903,7 @@ const Employees = () => {
                       className="transition hover:bg-slate-50/80"
                     >
                       <td className="px-6 py-4">
-                        <div className="flex items-center justify-center gap-3">
+                        <div className="flex items-center gap-3">
                           <EmployeeAvatar
                             employee={employee}
                             name={getEmployeeName(employee)}
@@ -843,7 +1004,7 @@ const Employees = () => {
           {!pageLoading &&
             (showDeleted
               ? filteredDeletedEmployees.length === 0
-              : filteredEmployees.length === 0) && (
+              : employeeList.length === 0) && (
               <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-400">
                   <Users size={30} />
@@ -854,24 +1015,31 @@ const Employees = () => {
                 </h3>
 
                 <p className="mt-2 max-w-sm text-sm text-slate-500">
-                  {search
-                    ? "Try searching with a different name, email or employee code."
+                  {search ||
+                  departmentFilter ||
+                  employmentStatusFilter ||
+                  employmentTypeFilter
+                    ? "Try changing your search or filters."
                     : showDeleted
                       ? "There are no deleted employee records."
                       : "Start by adding your first employee."}
                 </p>
 
-                {!showDeleted && !search && (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => setShowModal(true)}
-                    className="mt-5"
-                  >
-                    <Plus size={16} />
-                    Add Employee
-                  </Button>
-                )}
+                {!showDeleted &&
+                  !search &&
+                  !departmentFilter &&
+                  !employmentStatusFilter &&
+                  !employmentTypeFilter && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setShowModal(true)}
+                      className="mt-5"
+                    >
+                      <Plus size={16} />
+                      Add Employee
+                    </Button>
+                  )}
               </div>
             )}
         </div>
@@ -890,14 +1058,15 @@ const Employees = () => {
             )}
           </p>
 
-          {!showDeleted && (
-            <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={!pagination.hasPrevPage || pageLoading}
-                onClick={() => fetchEmployees(pagination.currentPage - 1)}
+                disabled={pageLoading || (showDeleted ? deletedPagination.currentPage <= 1 : !pagination.hasPrevPage)}
+                onClick={() => showDeleted
+                  ? fetchDeletedEmployees(deletedPagination.currentPage - 1)
+                  : fetchEmployees(pagination.currentPage - 1, activeFilters)}
               >
                 Previous
               </Button>
@@ -906,13 +1075,14 @@ const Employees = () => {
                 type="button"
                 variant="secondary"
                 size="sm"
-                disabled={!pagination.hasNextPage || pageLoading}
-                onClick={() => fetchEmployees(pagination.currentPage + 1)}
+                disabled={pageLoading || (showDeleted ? deletedPagination.currentPage >= deletedPagination.totalPages : !pagination.hasNextPage)}
+                onClick={() => showDeleted
+                  ? fetchDeletedEmployees(deletedPagination.currentPage + 1)
+                  : fetchEmployees(pagination.currentPage + 1, activeFilters)}
               >
                 Next
               </Button>
             </div>
-          )}
         </div>
       </Card>
 
@@ -932,7 +1102,7 @@ const Employees = () => {
             </div>
 
             <span className="inline-flex w-fit items-center rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
-              {pendingEmployees.length} pending
+              {pendingPagination.totalItems} pending
             </span>
           </div>
 
@@ -1007,6 +1177,11 @@ const Employees = () => {
               </p>
             </div>
           )}
+          <PaginationControls
+            pagination={pendingPagination}
+            itemLabel="pending employees"
+            onPageChange={fetchPendingEmployees}
+          />
         </Card>
       )}
 

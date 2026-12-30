@@ -12,7 +12,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useEffect, useState } from "react";
 import api from "../services/api";
-import { ModalShell } from "../components/ui";
+import { ModalShell, PaginationControls } from "../components/ui";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import EmployeeAvatar from "../components/EmployeeAvatar";
 
@@ -70,6 +70,7 @@ const EmployeeApproval = () => {
 
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
 
   const [showModal, setShowModal] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
@@ -93,17 +94,23 @@ const EmployeeApproval = () => {
     : "Not provided";
 
   // Fetch pending employees
-  const fetchPendingEmployees = async () => {
+  const fetchPendingEmployees = async (page = 1) => {
     try {
       setLoading(true);
 
-      const response = await api.get("/employees/pending", {
+      const response = await api.get(`/employees/pending?page=${page}&limit=10`, {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
       });
 
       setEmployees(response.data.employees || []);
+      setPagination(response.data.pagination || {
+        currentPage: page,
+        limit: 10,
+        totalItems: response.data.count || 0,
+        totalPages: Math.ceil((response.data.count || 0) / 10),
+      });
     } catch (error) {
       console.log("Fetch error:", error.response?.data || error.message);
     } finally {
@@ -119,7 +126,7 @@ const EmployeeApproval = () => {
 
     const loadEmployees = async () => {
       try {
-        const response = await api.get("/employees/pending", {
+        const response = await api.get("/employees/pending?page=1&limit=10", {
           headers: {
             Authorization: `Bearer ${accessToken}`,
           },
@@ -127,6 +134,12 @@ const EmployeeApproval = () => {
 
         if (!ignore) {
           setEmployees(response.data.employees || []);
+          setPagination(response.data.pagination || {
+            currentPage: 1,
+            limit: 10,
+            totalItems: response.data.count || 0,
+            totalPages: Math.ceil((response.data.count || 0) / 10),
+          });
         }
       } catch (error) {
         if (!ignore) {
@@ -533,10 +546,15 @@ const EmployeeApproval = () => {
 
         {!loading && (
           <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500 sm:px-6">
-            Showing {employees.length} pending{" "}
-            {employees.length === 1 ? "request" : "requests"}
+            Showing {employees.length} of {pagination.totalItems} pending requests
           </div>
         )}
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="pending requests"
+          loading={loading}
+          onPageChange={fetchPendingEmployees}
+        />
       </section>
 
       <ModalShell

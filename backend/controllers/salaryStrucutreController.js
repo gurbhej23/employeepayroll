@@ -3,6 +3,7 @@ const mongoose = require("mongoose");
 const SalaryStructure = require("../models/SalaryStructure");
 const Employee = require("../models/Employee");
 const User = require("../models/User");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // Salary fields
 const salaryFields = [
@@ -152,16 +153,24 @@ const createSalaryStructure = async (req, res) => {
 // 2. Get All Salary Structures
 const getAllSalaryStructures = async (req, res) => {
     try {
-        const salaryStructures = await SalaryStructure.find({
+        const filter = {
             isActive: true
-        })
-            .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [salaryStructures, totalItems] = await Promise.all([
+            SalaryStructure.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            SalaryStructure.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: salaryStructures.length,
-            salaryStructures
+            count: totalItems,
+            salaryStructures,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

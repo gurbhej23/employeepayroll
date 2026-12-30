@@ -26,6 +26,7 @@ import {
   Select,
   StatCard,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatar from "../../components/EmployeeAvatar";
@@ -44,6 +45,10 @@ const BankDetails = () => {
   const { accessToken } = useAuth();
 
   const [bankDetails, setBankDetails] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
+  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
@@ -94,15 +99,17 @@ const BankDetails = () => {
   // GET ALL BANK DETAILS
   // ----------------------------------
 
-  const fetchBankDetails = async () => {
+  const fetchBankDetails = async (requestedPage = page) => {
     try {
       setLoading(true);
 
       const response = await api.get("/bank-details", {
         headers,
+        params: { page: requestedPage, limit: 10 },
       });
 
       setBankDetails(response.data.bankDetails || []);
+      setPagination(response.data.pagination || { currentPage: requestedPage, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
     } catch (error) {
       console.error("Fetch bank details error:", error);
 
@@ -124,9 +131,12 @@ const BankDetails = () => {
     };
 
     api
-      .get("/bank-details", { headers })
+      .get("/bank-details", { headers, params: { page, limit: 10 } })
       .then((response) => {
-        if (active) setBankDetails(response.data.bankDetails || []);
+        if (active) {
+          setBankDetails(response.data.bankDetails || []);
+          setPagination(response.data.pagination || { currentPage: page, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
+        }
       })
       .catch((error) => {
         if (!active) return;
@@ -141,7 +151,7 @@ const BankDetails = () => {
       });
 
     api
-      .get("/employees", { headers })
+      .get("/employees", { headers, params: { page: 1, limit: 100 } })
       .then((response) => {
         if (!active) return;
         setEmployees(response.data.employees || response.data.data || []);
@@ -158,7 +168,7 @@ const BankDetails = () => {
     return () => {
       active = false;
     };
-  }, [accessToken, showNotification]);
+  }, [accessToken, showNotification, page]);
 
   // ----------------------------------
   // EMPLOYEE NAME
@@ -454,13 +464,15 @@ const BankDetails = () => {
     setFormData(initialFormData);
   };
 
-  const fetchDeletedBankDetails = async () => {
+  const fetchDeletedBankDetails = async (requestedPage = deletedPage) => {
     try {
       const response = await api.get("/bank-details/deleted", {
         headers,
+        params: { page: requestedPage, limit: 10 },
       });
 
       setDeletedBankDetails(response.data.bankDetails || []);
+      setDeletedPagination(response.data.pagination || { currentPage: requestedPage, limit: 10, totalItems: response.data.count || 0, totalPages: Math.ceil((response.data.count || 0) / 10) });
     } catch (error) {
       showNotification(
         error.response?.data?.message || "Failed to fetch deleted bank details",
@@ -724,9 +736,15 @@ const BankDetails = () => {
             </tbody>
         </DataTable>
 
-        <div className="border-t border-gray-200 px-5 py-3 text-sm text-gray-500">
-          Showing {filteredBankDetails.length} of {bankDetails.length} accounts
-        </div>
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="bank accounts"
+          loading={loading}
+          onPageChange={(nextPage) => {
+            setPage(nextPage);
+            void fetchBankDetails(nextPage);
+          }}
+        />
       </Card>
 
       {/* ADD / EDIT MODAL */}
@@ -1093,6 +1111,14 @@ const BankDetails = () => {
               </table>
             </div>
           )}
+          <PaginationControls
+            pagination={deletedPagination}
+            itemLabel="deleted bank accounts"
+            onPageChange={(nextPage) => {
+              setDeletedPage(nextPage);
+              void fetchDeletedBankDetails(nextPage);
+            }}
+          />
         </div>
       )}
     </div>

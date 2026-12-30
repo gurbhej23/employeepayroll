@@ -8,6 +8,7 @@ const Attendance = require("../models/Attendance");
 const Leave = require("../models/Leave");
 const User = require("../models/User");
 const Holiday = require("../models/Holiday");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 const {
     getAttendancePolicy,
     getDateKeyInTimezone,
@@ -308,17 +309,25 @@ const generatePayroll = async (req, res) => {
 // 2. Get all payroll records
 const getAllPayrolls = async (req, res) => {
     try {
-        const payrolls = await Payroll.find({
+        const filter = {
             isDeleted: { $ne: true }
-        })
-            .populate("employeeId")
-            .populate("salaryStructureId")
-            .sort({ year: -1, month: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [payrolls, totalItems] = await Promise.all([
+            Payroll.find(filter)
+                .populate("employeeId")
+                .populate("salaryStructureId")
+                .sort({ year: -1, month: -1 })
+                .skip(skip)
+                .limit(limit),
+            Payroll.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: payrolls.length,
-            payrolls
+            count: totalItems,
+            payrolls,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -342,16 +351,22 @@ const getMyPayslips = async (req, res) => {
             });
         }
 
-        const payrolls = await Payroll.find({
+        const filter = {
             employeeId: user.employeeId,
             status: { $in: ["APPROVED", "PAID"] },
             isDeleted: { $ne: true }
-        }).sort({ year: -1, month: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [payrolls, totalItems] = await Promise.all([
+            Payroll.find(filter).sort({ year: -1, month: -1 }).skip(skip).limit(limit),
+            Payroll.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: payrolls.length,
-            payslips: payrolls
+            count: totalItems,
+            payslips: payrolls,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 const Attendance = require("../models/Attendance");
 const Employee = require("../models/Employee");
 const User = require("../models/User");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 const {
     getAttendancePolicy,
     getDateKeyInTimezone,
@@ -233,9 +234,18 @@ const getMyAttendance = async (req, res) => {
         if (!user?.employeeId) {
             return res.status(404).json({ success: false, message: "Employee account not found." });
         }
-        const attendance = await Attendance.find({ employeeId: user.employeeId, isDeleted: { $ne: true } })
-            .sort({ attendanceDate: -1 });
-        return res.status(200).json({ success: true, count: attendance.length, attendance });
+        const filter = { employeeId: user.employeeId, isDeleted: { $ne: true } };
+        const { page, limit, skip } = getPagination(req.query);
+        const [attendance, totalItems] = await Promise.all([
+            Attendance.find(filter).sort({ attendanceDate: -1 }).skip(skip).limit(limit),
+            Attendance.countDocuments(filter)
+        ]);
+        return res.status(200).json({
+            success: true,
+            count: totalItems,
+            attendance,
+            pagination: getPaginationMeta(page, limit, totalItems)
+        });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }
@@ -244,8 +254,17 @@ const getMyAttendance = async (req, res) => {
 const getAllAttendance = async (req, res) => {
     try {
         const filter = await buildAttendanceFilter(req.query);
-        const attendance = await populateAttendance(Attendance.find(filter));
-        return res.status(200).json({ success: true, count: attendance.length, attendance });
+        const { page, limit, skip } = getPagination(req.query);
+        const [attendance, totalItems] = await Promise.all([
+            populateAttendance(Attendance.find(filter)).skip(skip).limit(limit),
+            Attendance.countDocuments(filter)
+        ]);
+        return res.status(200).json({
+            success: true,
+            count: totalItems,
+            attendance,
+            pagination: getPaginationMeta(page, limit, totalItems)
+        });
     } catch (error) {
         return res.status(error.statusCode || 500).json({ success: false, message: error.message });
     }

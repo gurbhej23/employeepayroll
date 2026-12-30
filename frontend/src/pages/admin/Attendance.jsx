@@ -34,6 +34,7 @@ import {
   Select,
   StatCard,
   Textarea, 
+  PaginationControls,
 } from "../../components/ui";
 import IconButton from "../../components/ui/IconButton";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
@@ -103,13 +104,15 @@ const requestAttendanceRecords = async (accessToken, filters = {}) => {
     params,
   });
 
-  return response.data.attendance || [];
+  return response.data;
 };
 
 const Attendance = () => {
   const { accessToken } = useAuth();
 
   const [attendance, setAttendance] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -144,8 +147,11 @@ const Attendance = () => {
         month: selectedDate ? "" : selectedMonth,
         departmentId: selectedDepartment === "ALL" ? "" : selectedDepartment,
         status: selectedStatus === "ALL" ? "" : selectedStatus,
+        page,
+        limit: 10,
       });
-      setAttendance(records);
+      setAttendance(records.attendance || []);
+      setPagination(records.pagination || { currentPage: page, limit: 10, totalItems: records.count || 0, totalPages: Math.ceil((records.count || 0) / 10) });
       setError("");
     } catch (error) {
       console.error("Attendance Error:", error);
@@ -175,6 +181,8 @@ const Attendance = () => {
         month: selectedDate ? "" : selectedMonth,
         departmentId: selectedDepartment === "ALL" ? "" : selectedDepartment,
         status: selectedStatus === "ALL" ? "" : selectedStatus,
+        page,
+        limit: 10,
       }),
       api.get("/departments?limit=100", {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -185,7 +193,8 @@ const Attendance = () => {
     ])
       .then((records) => {
         if (!active) return;
-        setAttendance(records[0]);
+        setAttendance(records[0].attendance || []);
+        setPagination(records[0].pagination || { currentPage: page, limit: 10, totalItems: records[0].count || 0, totalPages: Math.ceil((records[0].count || 0) / 10) });
         setDepartments(records[1].data.departments || []);
         setTimezone(records[2].data.policy?.timezone || "Asia/Kolkata");
         setError("");
@@ -204,7 +213,7 @@ const Attendance = () => {
     return () => {
       active = false;
     };
-  }, [accessToken, selectedDate, selectedMonth, selectedDepartment, selectedStatus]);
+  }, [accessToken, selectedDate, selectedMonth, selectedDepartment, selectedStatus, page]);
 
   const openEditModal = (record) => {
     setSelectedAttendance(record);
@@ -697,9 +706,12 @@ const Attendance = () => {
 
         {/* Footer */}
         {!loading && !error && (
-          <div className="border-t border-gray-200 px-4 py-3 text-sm tabular-nums text-gray-500">
-            Showing {filteredAttendance.length} of {attendance.length} records
-          </div>
+          <PaginationControls
+            pagination={pagination}
+            itemLabel="attendance records"
+            loading={loading}
+            onPageChange={setPage}
+          />
         )}
       </Card>
 

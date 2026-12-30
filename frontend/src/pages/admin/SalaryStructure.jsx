@@ -16,7 +16,6 @@ import {
   CircleDollarSign,
   XCircle,
   BriefcaseBusiness,
-  ChevronRight,
 } from "lucide-react";
 
 import api from "../../services/api";
@@ -27,6 +26,7 @@ import {
   Select,
   StatCard,
   ToastNotice,
+  PaginationControls,
 } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatarImage from "../../components/EmployeeAvatar";
@@ -597,6 +597,8 @@ export default function SalaryStructure() {
   const { accessToken } = useAuth();
 
   const [salaryStructures, setSalaryStructures] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -625,8 +627,8 @@ export default function SalaryStructure() {
     setLoading(true);
     try {
       const [salaryResponse, employeeResponse] = await Promise.all([
-        api.get("/salary-structures", { headers }),
-        api.get("/employees", { headers }),
+        api.get("/salary-structures", { headers, params: { page, limit: 10 } }),
+        api.get("/employees", { headers, params: { page: 1, limit: 100 } }),
       ]);
 
       const employeePayload = employeeResponse.data;
@@ -638,6 +640,12 @@ export default function SalaryStructure() {
           [];
 
       setSalaryStructures(salaryResponse.data?.salaryStructures || []);
+      setPagination(salaryResponse.data?.pagination || {
+        currentPage: page,
+        limit: 10,
+        totalItems: salaryResponse.data?.count || 0,
+        totalPages: Math.ceil((salaryResponse.data?.count || 0) / 10),
+      });
 
       setEmployees(
         Array.isArray(employeeData)
@@ -657,7 +665,7 @@ export default function SalaryStructure() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, headers]);
+  }, [accessToken, headers, page]);
 
   useEffect(() => {
     let active = true;
@@ -994,15 +1002,13 @@ export default function SalaryStructure() {
           </div>
         )}
 
-        {!loading && filteredStructures.length > 0 && (
-          <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-6 py-4 text-xs text-slate-400 sm:flex-row sm:items-center">
-            <span>
-              Showing {filteredStructures.length} active salary structure(s)
-            </span>
-            <span className="flex items-center gap-1">
-              Salary Management <ChevronRight size={13} /> Active Records
-            </span>
-          </div>
+        {!loading && (
+          <PaginationControls
+            pagination={pagination}
+            itemLabel="salary structures"
+            loading={loading}
+            onPageChange={setPage}
+          />
         )}
       </section>
 

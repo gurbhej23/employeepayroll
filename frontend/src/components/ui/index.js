@@ -20,3 +20,4 @@ export {
   TableCell,
 } from "./DataTable";
 export { default as Notice } from "./Notice";
+export { default as PaginationControls } from "./PaginationControls";

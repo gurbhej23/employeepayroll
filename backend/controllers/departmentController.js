@@ -1,6 +1,7 @@
 
 const Department = require("../models/Departments");
 const Employee = require("../models/Employee");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // 1. Create Department
 const createDepartment = async (req, res) => {
@@ -67,12 +68,7 @@ const createDepartment = async (req, res) => {
 // 2. Get All Departments
 const getAllDepartments = async (req, res) => {
     try {
-        const {
-            search,
-            status,
-            page = 1,
-            limit = 10
-        } = req.query;
+        const { search, status } = req.query;
 
         const query = {
             isDeleted: false
@@ -90,8 +86,7 @@ const getAllDepartments = async (req, res) => {
             query.status = status.toUpperCase();
         }
 
-        const currentPage = Math.max(1, Number(page) || 1);
-        const pageLimit = Math.min(100, Math.max(1, Number(limit) || 10));
+        const { page: currentPage, limit: pageLimit, skip } = getPagination(req.query);
 
         const totalDepartments = await Department.countDocuments(query);
 
@@ -99,7 +94,7 @@ const getAllDepartments = async (req, res) => {
             .populate("departmentHead", "profileImage personalInfo employmentInfo")
             .populate("createdBy", "fullName email")
             .sort({ createdAt: -1 })
-            .skip((currentPage - 1) * pageLimit)
+            .skip(skip)
             .limit(pageLimit);
 
         return res.status(200).json({
@@ -107,7 +102,8 @@ const getAllDepartments = async (req, res) => {
             currentPage,
             totalPages: Math.ceil(totalDepartments / pageLimit),
             totalDepartments,
-            departments
+            departments,
+            pagination: getPaginationMeta(currentPage, pageLimit, totalDepartments)
         });
 
     } catch (error) {
@@ -305,16 +301,24 @@ const deleteDepartment = async (req, res) => {
 // 6. Get Deleted Departments
 const getDeletedDepartments = async (req, res) => {
     try {
-        const departments = await Department.find({
+        const filter = {
             isDeleted: true
-        })
-            .populate("departmentHead", "profileImage personalInfo employmentInfo")
-            .sort({ updatedAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [departments, totalDepartments] = await Promise.all([
+            Department.find(filter)
+                .populate("departmentHead", "profileImage personalInfo employmentInfo")
+                .sort({ updatedAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            Department.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            totalDepartments: departments.length,
-            departments
+            totalDepartments,
+            departments,
+            pagination: getPaginationMeta(page, limit, totalDepartments)
         });
 
     } catch (error) {

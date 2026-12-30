@@ -4,6 +4,7 @@ const Leave = require("../models/Leave");
 const User = require("../models/User");
 const Attendance = require("../models/Attendance");
 const Holiday = require("../models/Holiday");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 const {
     getAttendancePolicy,
     getDateKeyInTimezone,
@@ -102,15 +103,21 @@ const getMyLeaves = async (req, res) => {
             });
         }
 
-        const leaves = await Leave.find({
+        const filter = {
             employeeId: user.employeeId,
             isDeleted: false
-        }).sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [leaves, totalItems] = await Promise.all([
+            Leave.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            Leave.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: leaves.length,
-            leaves
+            count: totalItems,
+            leaves,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -125,17 +132,25 @@ const getMyLeaves = async (req, res) => {
 // 3. Get All Leaves
 const getAllLeaves = async (req, res) => {
     try {
-        const leaves = await Leave.find({
+        const filter = {
             isDeleted: false
-        })
-            .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-            .populate("approvedBy", "fullName email")
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [leaves, totalItems] = await Promise.all([
+            Leave.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("approvedBy", "fullName email")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            Leave.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: leaves.length,
-            leaves
+            count: totalItems,
+            leaves,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -150,17 +165,25 @@ const getAllLeaves = async (req, res) => {
 // 4. Get Pending Leaves
 const getPendingLeaves = async (req, res) => {
     try {
-        const leaves = await Leave.find({
+        const filter = {
             status: "PENDING",
             isDeleted: false
-        })
-            .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [leaves, totalItems] = await Promise.all([
+            Leave.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            Leave.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: leaves.length,
-            leaves
+            count: totalItems,
+            leaves,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

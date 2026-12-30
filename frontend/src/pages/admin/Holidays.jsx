@@ -184,6 +184,8 @@ const Holidays = () => {
   const { accessToken } = useAuth();
 
   const [holidays, setHolidays] = useState([]);
+  const [tableHolidays, setTableHolidays] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -240,18 +242,26 @@ const Holidays = () => {
     try {
       setLoading(true);
 
-      const response = await api.get("/holidays", {
-        headers,
-      });
+      const [allResponse, pageResponse] = await Promise.all([
+        api.get("/holidays", { headers, params: { page: 1, limit: 100 } }),
+        api.get("/holidays", { headers, params: { page, limit: PAGE_SIZE } }),
+      ]);
 
-      setHolidays(response.data.holidays || []);
+      setHolidays(allResponse.data.holidays || []);
+      setTableHolidays(pageResponse.data.holidays || []);
+      setPagination(pageResponse.data.pagination || {
+        currentPage: page,
+        limit: PAGE_SIZE,
+        totalItems: pageResponse.data.count || 0,
+        totalPages: Math.ceil((pageResponse.data.count || 0) / PAGE_SIZE),
+      });
     } catch (error) {
       console.error("Fetch holidays error:", error);
       showMessage(getErrorMessage(error), "error");
     } finally {
       setLoading(false);
     }
-  }, [headers]);
+  }, [headers, page]);
 
   useEffect(() => {
     if (!accessToken) return undefined;
@@ -265,6 +275,10 @@ const Holidays = () => {
       active = false;
     };
   }, [accessToken, fetchHolidays]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, typeFilter, dateFilter, sortOrder]);
 
   // --------------------------------------
   // STATISTICS
@@ -288,20 +302,20 @@ const Holidays = () => {
     const festivals = holidays.filter((holiday) => holiday.type === "FESTIVAL");
 
     return {
-      total: holidays.length,
+      total: pagination.totalItems || holidays.length,
       upcoming: upcoming.length,
       past: past.length,
       today: todayHolidays.length,
       festivals: festivals.length,
     };
-  }, [holidays]);
+  }, [holidays, pagination.totalItems]);
 
   // --------------------------------------
   // SEARCH AND FILTER
   // --------------------------------------
 
   const filteredHolidays = useMemo(() => {
-    let result = [...holidays];
+    let result = [...tableHolidays];
 
     if (search.trim()) {
       const value = search.toLowerCase();
@@ -331,19 +345,13 @@ const Holidays = () => {
     });
 
     return result;
-  }, [holidays, search, typeFilter, dateFilter, sortOrder]);
+  }, [tableHolidays, search, typeFilter, dateFilter, sortOrder]);
 
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredHolidays.length / PAGE_SIZE),
-  );
-  const currentPage = Math.min(page, totalPages);
+  const totalPages = Math.max(1, pagination.totalPages || 0);
+  const currentPage = pagination.currentPage || page;
   const startIndex = (currentPage - 1) * PAGE_SIZE;
 
-  const paginatedHolidays = filteredHolidays.slice(
-    startIndex,
-    startIndex + PAGE_SIZE,
-  );
+  const paginatedHolidays = filteredHolidays;
 
   // --------------------------------------
   // OPEN ADD MODAL
@@ -820,12 +828,12 @@ const Holidays = () => {
             </tbody>
           </table>
         </div>
-        {!loading && filteredHolidays.length > PAGE_SIZE && (
+        {!loading && pagination.totalItems > PAGE_SIZE && (
           <div className="flex flex-col justify-between gap-3 border-t border-slate-200 px-6 py-4 sm:flex-row sm:items-center">
             <p className="text-sm text-slate-500">
               Showing {startIndex + 1}–
-              {Math.min(startIndex + PAGE_SIZE, filteredHolidays.length)} of{" "}
-              {filteredHolidays.length} filtered holidays
+              {Math.min(startIndex + PAGE_SIZE, pagination.totalItems)} of{" "}
+              {pagination.totalItems} holidays
             </p>
 
             <div className="flex items-center gap-2">

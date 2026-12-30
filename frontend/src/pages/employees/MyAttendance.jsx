@@ -24,7 +24,7 @@ import {
   getStoredDateKey,
   formatTimeInTimezone,
 } from "../../utils/attendanceTimezone";
-import { Select, StatCard, StatusBadge } from "../../components/ui";
+import { Select, StatCard, StatusBadge, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 // ======================================
@@ -81,6 +81,8 @@ const MyAttendance = () => {
   const { accessToken } = useAuth();
 
   const [attendance, setAttendance] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -125,6 +127,7 @@ const MyAttendance = () => {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
+        params: { page, limit: 10 },
       });
 
       const policyResponse = await api
@@ -136,6 +139,12 @@ const MyAttendance = () => {
 
       if (response.data.success) {
         setAttendance(response.data.attendance || []);
+        setPagination(response.data.pagination || {
+          currentPage: page,
+          limit: 10,
+          totalItems: response.data.count || 0,
+          totalPages: Math.ceil((response.data.count || 0) / 10),
+        });
       } else {
         setError(response.data.message || "Unable to fetch attendance.");
       }
@@ -149,7 +158,7 @@ const MyAttendance = () => {
       if (!silent) setLoading(false);
       setRefreshing(false);
     }
-  }, [accessToken]);
+  }, [accessToken, page]);
 
   useEffect(() => {
     let active = true;
@@ -730,6 +739,12 @@ const MyAttendance = () => {
             </p>
           </div>
         )}
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="attendance records"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </section>
 
       {/* INFORMATION */}

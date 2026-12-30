@@ -109,7 +109,8 @@ const fetchApprovedEmployees = async (config) => {
     config,
   );
   const firstPage = firstResponse.data;
-  const totalPages = Math.max(1, Number(firstPage.totalPages) || 1);
+  const firstPagination = firstPage.pagination || firstPage;
+  const totalPages = Math.max(1, Number(firstPagination.totalPages) || 1);
 
   const remainingPages = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, index) =>
@@ -118,10 +119,10 @@ const fetchApprovedEmployees = async (config) => {
   );
 
   return {
-    totalEmployees: Number(firstPage.totalEmployees) || 0,
+    totalEmployees: Number(firstPagination.totalEmployees ?? firstPagination.totalItems) || 0,
     employees: [
-      ...(firstPage.employees || []),
-      ...remainingPages.flatMap((response) => response.data.employees || []),
+      ...(firstPage.employees || firstPage.data || []),
+      ...remainingPages.flatMap((response) => response.data.employees || response.data.data || []),
     ],
   };
 };

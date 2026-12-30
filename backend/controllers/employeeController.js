@@ -3,8 +3,9 @@ const bcrypt = require("bcryptjs");
 const mongoose = require("mongoose");
 const Employee = require("../models/Employee");
 const Role = require("../models/Role");
-const User = require("../models/User")
+const User = require("../models/User");
 const { sendEmail } = require("../config/mailer");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 // ==================================
 // CREATE EMPLOYEE
 // ==================================
@@ -119,13 +120,19 @@ const createEmployee = async (req, res) => {
 
 
 
+
+
 const getAllEmployees = async (req, res) => {
     try {
         // 1. Pagination
-        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const page = Math.max(
+            1,
+            parseInt(req.query.page, 10) || 1
+        );
+
         const limit = Math.min(
             100,
-            Math.max(1, parseInt(req.query.limit) || 10)
+            Math.max(1, parseInt(req.query.limit, 10) || 10)
         );
 
         const skip = (page - 1) * limit;
@@ -136,7 +143,7 @@ const getAllEmployees = async (req, res) => {
             isDeleted: false
         };
 
-        // 3. Dynamic filters using query parameters
+        // 3. Read query parameters
         const {
             departmentId,
             employmentStatus,
@@ -144,36 +151,100 @@ const getAllEmployees = async (req, res) => {
             search
         } = req.query;
 
+        // 4. Department validation
         if (departmentId) {
+            if (!mongoose.Types.ObjectId.isValid(departmentId)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid department ID"
+                });
+            }
+
             filter["employmentInfo.departmentId"] = departmentId;
         }
 
+        // 5. Employment status validation
+        const allowedStatuses = [
+            "ACTIVE",
+            "INACTIVE",
+            "ON_LEAVE",
+            "TERMINATED"
+        ];
+
         if (employmentStatus) {
-            filter["employmentInfo.employmentStatus"] = employmentStatus;
+            if (!allowedStatuses.includes(employmentStatus)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid employment status"
+                });
+            }
+
+            filter["employmentInfo.employmentStatus"] =
+                employmentStatus;
         }
+
+        // 6. Employment type validation
+        const allowedTypes = [
+            "FULL_TIME",
+            "PART_TIME",
+            "CONTRACT",
+            "INTERN"
+        ];
 
         if (employmentType) {
-            filter["employmentInfo.employmentType"] = employmentType;
+            if (!allowedTypes.includes(employmentType)) {
+                return res.status(400).json({
+                    success: false,
+                    message: "Invalid employment type"
+                });
+            }
+
+            filter["employmentInfo.employmentType"] =
+                employmentType;
         }
 
-        // 4. Search filter
-        if (search) {
+        // 7. Search
+        if (search && search.trim()) {
+            const escapedSearch = search.trim().replace(
+                /[.*+?^${}()|[\]\\]/g,
+                "\\$&"
+            );
+
+            const searchRegex = {
+                $regex: escapedSearch,
+                $options: "i"
+            };
+
             filter.$or = [
-                { "personalInfo.firstName": { $regex: search, $options: "i" } },
-                { "personalInfo.lastName": { $regex: search, $options: "i" } },
-                { "personalInfo.workEmail": { $regex: search, $options: "i" } },
-                { "employmentInfo.employeeCode": { $regex: search, $options: "i" } }
+                {
+                    "personalInfo.firstName": searchRegex
+                },
+                {
+                    "personalInfo.lastName": searchRegex
+                },
+                {
+                    "personalInfo.workEmail": searchRegex
+                },
+                {
+                    "employmentInfo.employeeCode": searchRegex
+                }
             ];
         }
 
-        // 5. Fetch only required fields
+        // 8. Fetch employees and total count
         const [employees, totalEmployees] = await Promise.all([
             Employee.find(filter)
                 .select(
                     "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus"
                 )
-                .populate("employmentInfo.departmentId", "departmentName code")
-                .sort({ createdAt: -1, _id: -1 })
+                .populate(
+                    "employmentInfo.departmentId",
+                    "departmentName code"
+                )
+                .sort({
+                    createdAt: -1,
+                    _id: -1
+                })
                 .skip(skip)
                 .limit(limit)
                 .lean(),
@@ -181,7 +252,7 @@ const getAllEmployees = async (req, res) => {
             Employee.countDocuments(filter)
         ]);
 
-        // 6. Pagination calculations
+        // 9. Pagination calculations
         const totalPages = Math.ceil(totalEmployees / limit);
 
         return res.status(200).json({
@@ -198,9 +269,12 @@ const getAllEmployees = async (req, res) => {
         });
 
     } catch (error) {
+        console.error("Get All Employees Error:", error);
+
         return res.status(500).json({
             success: false,
-            message: error.message
+            message: "Failed to fetch employees",
+            error: error.message
         });
     }
 };
@@ -431,10 +505,7 @@ const restoreEmployee = async (req, res) => {
 
 const getDeletedEmployees = async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
-
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = getPagination(req.query);
 
         const filter = {
             approvalStatus: "APPROVED",
@@ -453,7 +524,8 @@ const getDeletedEmployees = async (req, res) => {
             currentPage: page,
             totalPages: Math.ceil(totalEmployees / limit),
             totalEmployees,
-            employees
+            employees,
+            pagination: getPaginationMeta(page, limit, totalEmployees)
         });
 
     } catch (error) {
@@ -592,15 +664,25 @@ const filterEmployees = async (req, res) => {
 
 const getPendingEmployees = async (req, res) => {
     try {
-        const employees = await Employee.find({
+        const filter = {
             approvalStatus: "PENDING_APPROVAL",
             isDeleted: false
-        });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [employees, totalItems] = await Promise.all([
+            Employee.find(filter)
+                .populate("employmentInfo.departmentId", "departmentName code")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            Employee.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: employees.length,
-            employees
+            count: totalItems,
+            employees,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

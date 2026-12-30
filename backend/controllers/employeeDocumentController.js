@@ -6,6 +6,7 @@ const Employee = require("../models/Employee");
 const User = require("../models/User")
 const path = require("path");
 const fs = require("fs");
+const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 // Helper: format document response
 const formatDocument = (document) => {
@@ -162,21 +163,26 @@ const uploadDocument = async (req, res) => {
 // 2. Get all active documents
 const getAllDocuments = async (req, res) => {
     try {
-        const documents = await EmployeeDocument.find({
+        const filter = {
             isDeleted: false
-        })
-            .populate(
-                "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
-            )
-            .populate("uploadedBy", "fullName email")
-            .populate("verifiedBy", "fullName email")
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [documents, totalItems] = await Promise.all([
+            EmployeeDocument.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("uploadedBy", "fullName email")
+                .populate("verifiedBy", "fullName email")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            EmployeeDocument.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: documents.length,
-            documents: documents.map(formatDocument)
+            count: totalItems,
+            documents: documents.map(formatDocument),
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -390,21 +396,26 @@ const deleteDocument = async (req, res) => {
 // 7. Get deleted documents
 const getDeletedDocuments = async (req, res) => {
     try {
-        const documents = await EmployeeDocument.find({
+        const filter = {
             isDeleted: true
-        })
-            .populate(
-                "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
-            )
-            .populate("uploadedBy", "fullName email")
-            .populate("verifiedBy", "fullName email")
-            .sort({ updatedAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [documents, totalItems] = await Promise.all([
+            EmployeeDocument.find(filter)
+                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("uploadedBy", "fullName email")
+                .populate("verifiedBy", "fullName email")
+                .sort({ updatedAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            EmployeeDocument.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: documents.length,
-            documents
+            count: totalItems,
+            documents: documents.map(formatDocument),
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {
@@ -489,18 +500,26 @@ const getMyDocuments = async (req, res) => {
             });
         }
 
-        const documents = await EmployeeDocument.find({
+        const filter = {
             employeeId: user.employeeId,
             isDeleted: false
-        })
-            .populate("uploadedBy", "fullName email")
-            .populate("verifiedBy", "fullName email")
-            .sort({ createdAt: -1 });
+        };
+        const { page, limit, skip } = getPagination(req.query);
+        const [documents, totalItems] = await Promise.all([
+            EmployeeDocument.find(filter)
+                .populate("uploadedBy", "fullName email")
+                .populate("verifiedBy", "fullName email")
+                .sort({ createdAt: -1 })
+                .skip(skip)
+                .limit(limit),
+            EmployeeDocument.countDocuments(filter)
+        ]);
 
         return res.status(200).json({
             success: true,
-            count: documents.length,
-            documents
+            count: totalItems,
+            documents,
+            pagination: getPaginationMeta(page, limit, totalItems)
         });
 
     } catch (error) {

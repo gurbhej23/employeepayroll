@@ -15,7 +15,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
-import { ModalShell, Select, StatCard, StatusBadge } from "../../components/ui";
+import { ModalShell, Select, StatCard, StatusBadge, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 const statusOptions = [
@@ -203,6 +203,8 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
 const MyPayslips = () => {
   const { accessToken, user } = useAuth();
   const [payslips, setPayslips] = useState([]);
+  const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -225,12 +227,19 @@ const MyPayslips = () => {
       try {
         const response = await api.get("/payroll/my", {
           headers: { Authorization: `Bearer ${accessToken}` },
+          params: { page, limit: 10 },
         });
         if (response.data?.success !== true || !Array.isArray(response.data.payslips)) {
           throw new Error(response.data?.message || "Unexpected payslip response.");
         }
 
         setPayslips(response.data.payslips);
+        setPagination(response.data.pagination || {
+          currentPage: page,
+          limit: 10,
+          totalItems: response.data.count || response.data.payslips.length,
+          totalPages: Math.ceil((response.data.count || response.data.payslips.length) / 10),
+        });
         setHasLoaded(true);
         setError("");
       } catch (requestError) {
@@ -245,7 +254,7 @@ const MyPayslips = () => {
         setRefreshing(false);
       }
     },
-    [accessToken],
+    [accessToken, page],
   );
 
   useEffect(() => {
@@ -524,10 +533,12 @@ const MyPayslips = () => {
           </div>
         )}
 
-        <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-5 py-4 text-xs text-slate-500 sm:flex-row sm:px-6">
-          <span>Showing {filteredPayslips.length} of {payslips.length} payslips</span>
-          <span>Payroll Management</span>
-        </div>
+        <PaginationControls
+          pagination={pagination}
+          itemLabel="payslips"
+          loading={loading}
+          onPageChange={setPage}
+        />
       </section>
 
       {selectedPayslip && (

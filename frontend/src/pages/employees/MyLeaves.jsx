@@ -19,6 +19,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
   IconButton,
@@ -97,17 +98,27 @@ const humanize = (value) =>
 
 const MyLeaves = () => {
   const { accessToken } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    status: "ALL",
+    type: "ALL",
+  });
+  const { page, search } = urlState;
+  const statusFilter = urlState.status;
+  const typeFilter = urlState.type;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+  const setTypeFilter = (value) => setUrlState({ type: value, page: 1 });
+
   const [leaves, setLeaves] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [typeFilter, setTypeFilter] = useState("ALL");
   const [showForm, setShowForm] = useState(false);
   const [editingLeave, setEditingLeave] = useState(null);
   const [confirmLeave, setConfirmLeave] = useState(null);

@@ -25,18 +25,18 @@ import EmployeeAvatar from "../../components/EmployeeAvatar";
 // ======================================
 
 const InfoItem = ({ icon: Icon, label, value, valueClassName = "" }) => (
-  <div className="flex min-h-22 min-w-0 items-start gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4">
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-blue-600 shadow-sm ring-1 ring-inset ring-slate-100">
-      <Icon size={19} />
+  <div className="group flex min-h-[5.75rem] min-w-0 items-start gap-3 rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white to-slate-50/80 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md hover:shadow-indigo-100/50">
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100 transition group-hover:bg-indigo-600 group-hover:text-white group-hover:ring-indigo-600">
+      <Icon size={18} strokeWidth={2} />
     </div>
 
     <div className="min-w-0 flex-1">
-      <p className="text-xs font-semibold tracking-wide text-slate-500">
+      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
         {label}
       </p>
 
       <p
-        className={`mt-1.5 wrap-break-words text-sm font-semibold leading-5 text-slate-900 ${valueClassName}`}
+        className={`mt-1.5 break-words text-sm font-semibold leading-5 text-slate-800 ${valueClassName}`}
       >
         {value || "Not provided"}
       </p>
@@ -57,25 +57,25 @@ const Section = ({
   contentClassName = "",
 }) => (
   <section
-    className={`overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}
+    className={`overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm shadow-slate-200/60 ${className}`}
   >
-    <div className="flex items-center gap-3 border-b border-slate-100 bg-slate-50/40 px-5 py-5 sm:px-6">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-inset ring-blue-100">
-        <Icon size={20} strokeWidth={2} />
+    <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5 sm:px-6">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-50 to-blue-50 text-indigo-600 ring-1 ring-inset ring-indigo-100/80">
+        <Icon size={19} strokeWidth={2} />
       </div>
 
       <div>
         <h3 className="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
           {title}
         </h3>
-        <p className="mt-0.5 text-xs leading-5 text-slate-500 sm:text-sm">
+        <p className="mt-0.5 text-xs leading-5 text-slate-500">
           {description}
         </p>
       </div>
     </div>
 
     <div
-      className={`grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-6 ${contentClassName}`}
+      className={`grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 sm:p-6 ${contentClassName}`}
     >
       {children}
     </div>
@@ -179,16 +179,16 @@ const EmployeeProfile = () => {
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center">
-        <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-          <RefreshCw size={27} className="animate-spin" />
+      <div className="mx-auto flex min-h-[60vh] max-w-3xl flex-col items-center justify-center px-5">
+        <div className="flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-indigo-600 to-blue-500 text-white shadow-lg shadow-indigo-200">
+          <RefreshCw size={25} className="animate-spin" />
         </div>
 
-        <h3 className="mt-5 text-lg font-bold text-slate-800">
+        <h3 className="mt-5 text-lg font-bold tracking-tight text-slate-900">
           Loading Your Profile
         </h3>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-center text-sm text-slate-500">
           Please wait while we fetch your information.
         </p>
       </div>
@@ -201,13 +201,13 @@ const EmployeeProfile = () => {
 
   if (error || !employee) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+      <div className="flex min-h-[60vh] items-center justify-center px-4">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-xl shadow-slate-200/60">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-50 text-rose-500 ring-1 ring-inset ring-rose-100">
             <AlertCircle size={28} />
           </div>
 
-          <h2 className="mt-5 text-xl font-bold text-slate-900">
+          <h2 className="mt-5 text-xl font-bold tracking-tight text-slate-900">
             Profile Unavailable
           </h2>
 
@@ -216,8 +216,9 @@ const EmployeeProfile = () => {
           </p>
 
           <button
+            type="button"
             onClick={fetchProfile}
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-4 focus:ring-indigo-100"
           >
             <RefreshCw size={16} />
             Try Again
@@ -265,7 +266,7 @@ const EmployeeProfile = () => {
   // ======================================
 
   return (
-    <div className="space-y-7 pb-3">
+    <div className="space-y-6 pb-4">
       <PageHeader
         eyebrow="People Operations"
         title="My Profile"
@@ -282,52 +283,100 @@ const EmployeeProfile = () => {
         }
       />
 
-      <section className="flex flex-col gap-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:p-6">
-        <EmployeeAvatar
-          employee={employee}
-          name={fullName}
-          className="h-16 w-16 rounded-2xl text-xl shadow-lg shadow-indigo-200 sm:h-18 sm:w-18"
-          fallbackClassName="bg-linear-to-br from-indigo-600 to-blue-500 text-white"
-        />
+      <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-lg shadow-slate-200/50">
+        <div className="relative isolate overflow-hidden bg-gradient-to-br from-slate-950 via-indigo-950 to-blue-900 px-5 py-7 sm:px-8 sm:py-9">
+          <div
+            aria-hidden="true"
+            className="absolute -right-10 -top-24 h-72 w-72 rounded-full bg-blue-400/20 blur-3xl"
+          />
+          <div
+            aria-hidden="true"
+            className="absolute -bottom-36 left-1/3 h-64 w-64 rounded-full bg-indigo-400/20 blur-3xl"
+          />
 
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              {fullName}
-            </h2>
-            <BadgeCheck size={19} className="text-blue-600" />
-          </div>
+          <div className="relative flex flex-col gap-5 md:flex-row md:items-center">
+            <div className="w-fit rounded-[1.65rem] border border-white/30 bg-white/15 p-1.5 shadow-xl shadow-slate-950/25 backdrop-blur-sm">
+              <EmployeeAvatar
+                employee={employee}
+                name={fullName}
+                className="h-20 w-20 rounded-3xl text-2xl ring-2 ring-white/70 sm:h-24 sm:w-24"
+                fallbackClassName="bg-gradient-to-br from-indigo-500 to-blue-400 text-white"
+              />
+            </div>
 
-          <p className="mt-1 text-sm font-medium text-slate-500">
-            {employment.designation || "Employee"}
-          </p>
+            <div className="min-w-0 flex-1 text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  {fullName}
+                </h2>
+                <BadgeCheck
+                  size={20}
+                  className="shrink-0 text-cyan-300"
+                  aria-label="Verified employee"
+                />
+              </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
-            <span className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
-              <Hash size={14} className="text-slate-400" />
-              {employment.employeeCode || "ID unavailable"}
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
-              <Building2 size={14} className="text-slate-400" />
-              {department || "Department unavailable"}
-            </span>
+              <p className="mt-1 text-sm font-medium text-indigo-100 sm:text-base">
+                {employment.designation || "Employee"}
+              </p>
+
+              <div className="mt-4 flex flex-wrap gap-2">
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/90 backdrop-blur-sm">
+                  <Hash size={14} className="text-indigo-200" />
+                  {employment.employeeCode || "ID unavailable"}
+                </span>
+                <span className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-medium text-white/90 backdrop-blur-sm">
+                  <Building2 size={14} className="text-indigo-200" />
+                  {department || "Department unavailable"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm md:min-w-44 md:flex-col md:items-start">
+              <span className="text-xs font-medium text-indigo-100">
+                Employment status
+              </span>
+              <StatusBadge status={employmentStatus} indicator="icon" />
+            </div>
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-2 sm:items-end">
-          <p className="text-xs font-medium text-slate-500">
-            Employment status
-          </p>
-          <StatusBadge status={employmentStatus} indicator="icon" />
+        <div className="grid gap-px bg-slate-100 sm:grid-cols-3">
+          <div className="bg-white px-5 py-4 sm:px-7">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Work email
+            </p>
+            <p className="mt-1 break-all text-sm font-semibold text-slate-800">
+              {personal.workEmail || "Not provided"}
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4 sm:px-7">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Joined
+            </p>
+            <p className="mt-1 text-sm font-semibold text-slate-800">
+              {formatDate(employment.joiningDate)}
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4 sm:px-7">
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Employment type
+            </p>
+            <p className="mt-1 text-sm font-semibold capitalize text-slate-800">
+              {employment.employmentType?.replaceAll("_", " ").toLowerCase() ||
+                "Not provided"}
+            </p>
+          </div>
         </div>
       </section>
 
       {/* PROFILE INFORMATION */}
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
         {/* PERSONAL INFORMATION */}
 
         <Section
+          className="xl:col-span-7"
           title="Personal Information"
           description="Your personal contact information"
           icon={UserRound}
@@ -347,6 +396,7 @@ const EmployeeProfile = () => {
         {/* ACCOUNT INFORMATION */}
 
         <Section
+          className="xl:col-span-5"
           title="Account Information"
           description="Your PayrollPro login details"
           icon={ShieldCheck}
@@ -368,7 +418,7 @@ const EmployeeProfile = () => {
         </Section>
 
         <Section
-          className="xl:col-span-2"
+          className="xl:col-span-12"
           contentClassName="xl:grid-cols-3"
           title="Employment Information"
           description="Your official role, reporting line and work assignment"
@@ -406,17 +456,19 @@ const EmployeeProfile = () => {
 
       {/* FOOTER */}
 
-      <div className="flex items-start gap-3 rounded-2xl border border-blue-100 bg-blue-50/70 p-4">
-        <ShieldCheck size={20} className="mt-0.5 shrink-0 text-blue-600" />
+      <div className="flex items-start gap-3 rounded-2xl border border-indigo-100 bg-gradient-to-r from-indigo-50/80 to-blue-50/70 p-4 sm:p-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-600 shadow-sm ring-1 ring-inset ring-indigo-100">
+          <ShieldCheck size={19} />
+        </div>
 
         <div>
-          <p className="text-sm font-semibold text-blue-900">
-            Your profile information
+          <p className="text-sm font-bold text-slate-900">
+            Need to update your details?
           </p>
 
-          <p className="mt-1 text-xs leading-5 text-blue-700">
-            These details are fetched securely from your employee account.
-            Contact your HR administrator if any information needs correction.
+          <p className="mt-1 text-xs leading-5 text-slate-600">
+            Your profile is securely linked to your employee account. Contact
+            your HR administrator to request a correction.
           </p>
         </div>
       </div>

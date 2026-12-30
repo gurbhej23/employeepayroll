@@ -16,6 +16,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
@@ -44,15 +45,25 @@ const initialFormData = {
 const BankDetails = () => {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    deletedPage: 1,
+    search: "",
+    deleted: false,
+  });
+  const { page, deletedPage, search } = urlState;
+  const showDeleted = urlState.deleted;
+  const setPage = (value) => setUrlState("page", value);
+  const setDeletedPage = (value) => setUrlState("deletedPage", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setShowDeleted = (value) => setUrlState("deleted", value);
+
   const [bankDetails, setBankDetails] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
   const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
-  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
 
   const [showFormModal, setShowFormModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -64,7 +75,6 @@ const BankDetails = () => {
   const [formData, setFormData] = useState(initialFormData);
 
   const [deletedBankDetails, setDeletedBankDetails] = useState([]);
-  const [showDeleted, setShowDeleted] = useState(false);
 
   const [notification, setNotification] = useState({
     show: false,

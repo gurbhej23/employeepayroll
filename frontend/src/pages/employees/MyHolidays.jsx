@@ -14,6 +14,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import { Select, StatCard, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
@@ -82,23 +83,49 @@ const getTypeLabel = (type) => {
 
 const MyHolidays = () => {
   const { accessToken } = useAuth();
+  const today = new Date();
+  const currentMonthKey = `${today.getFullYear()}-${String(
+    today.getMonth() + 1,
+  ).padStart(2, "0")}`;
+
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    type: "ALL",
+    month: currentMonthKey,
+    date: formatDateKey(today),
+  });
+  const { page, search } = urlState;
+  const selectedType = urlState.type;
+  const validMonthKey = /^\d{4}-(0[1-9]|1[0-2])$/.test(urlState.month)
+    ? urlState.month
+    : currentMonthKey;
+  const currentMonth = useMemo(
+    () => new Date(`${validMonthKey}-01T00:00:00`),
+    [validMonthKey],
+  );
+  const selectedDate = urlState.date;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setSelectedType = (value) => setUrlState({ type: value, page: 1 });
+  const setCurrentMonth = (nextMonth) => {
+    const date =
+      typeof nextMonth === "function" ? nextMonth(currentMonth) : nextMonth;
+    const monthKey = `${date.getFullYear()}-${String(
+      date.getMonth() + 1,
+    ).padStart(2, "0")}`;
+    setUrlState("month", monthKey);
+  };
+  const setSelectedDate = (value) => setUrlState("date", value);
 
   const [holidays, setHolidays] = useState([]);
   const [tableHolidays, setTableHolidays] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [currentMonth, setCurrentMonth] = useState(() => {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth(), 1);
-  });
-  const [selectedDate, setSelectedDate] = useState(() => formatDateKey(new Date()));
   const [notificationsRead, setNotificationsRead] = useState(false);
 
-  const [search, setSearch] = useState("");
-  const [selectedType, setSelectedType] = useState("ALL");
   const [selectedHoliday, setSelectedHoliday] = useState(null);
 
   const fetchHolidays = useCallback(async () => {

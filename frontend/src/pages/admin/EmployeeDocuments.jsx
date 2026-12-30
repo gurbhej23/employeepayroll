@@ -20,6 +20,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
@@ -71,21 +72,33 @@ const ActionButton = ({ icon, title, onClick, color, action }) => (
 const EmployeeDocuments = () => {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    deletedPage: 1,
+    deleted: false,
+    search: "",
+    type: "ALL",
+    status: "ALL",
+  });
+  const { page, deletedPage, search } = urlState;
+  const showDeleted = urlState.deleted;
+  const typeFilter = urlState.type;
+  const statusFilter = urlState.status;
+  const setPage = (value) => setUrlState("page", value);
+  const setDeletedPage = (value) => setUrlState("deletedPage", value);
+  const setShowDeleted = (value) => setUrlState("deleted", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setTypeFilter = (value) => setUrlState({ type: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+
   const [documents, setDocuments] = useState([]);
   const [deletedDocuments, setDeletedDocuments] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
   const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
-  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-
-  const [showDeleted, setShowDeleted] = useState(false);
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("ALL");
-  const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [showUpload, setShowUpload] = useState(false);
   const [showView, setShowView] = useState(false);

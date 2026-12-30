@@ -15,6 +15,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import { ModalShell, Select, StatCard, StatusBadge, PaginationControls } from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
@@ -202,15 +203,23 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
 
 const MyPayslips = () => {
   const { accessToken, user } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    status: "ALL",
+  });
+  const { page, search } = urlState;
+  const statusFilter = urlState.status;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+
   const [payslips, setPayslips] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
   const [selectedPayslip, setSelectedPayslip] = useState(null);
 
   const fetchPayslips = useCallback(

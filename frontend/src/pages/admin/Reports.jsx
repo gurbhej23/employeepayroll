@@ -32,6 +32,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
@@ -190,8 +191,38 @@ const Reports = () => {
 
   const currentDate = new Date();
 
-  const [activeTab, setActiveTab] = useState("overview");
-  const [page, setPage] = useState(1);
+  const [urlState, setUrlState] = useUrlQueryState({
+    tab: "overview",
+    page: 1,
+    startDate: "",
+    endDate: "",
+    month: currentDate.getMonth() + 1,
+    year: currentDate.getFullYear(),
+    search: "",
+    employeeStatus: "ALL",
+    attendanceStatus: "ALL",
+    leaveStatus: "ALL",
+    payrollStatus: "ALL",
+  });
+  const { page, search, startDate, endDate } = urlState;
+  const activeTab = urlState.tab;
+  const selectedMonth = urlState.month;
+  const selectedYear = urlState.year;
+  const employeeStatus = urlState.employeeStatus;
+  const attendanceStatus = urlState.attendanceStatus;
+  const leaveStatus = urlState.leaveStatus;
+  const payrollStatus = urlState.payrollStatus;
+  const setActiveTab = (value) => setUrlState({ tab: value, page: 1 });
+  const setPage = (value) => setUrlState("page", value);
+  const setStartDate = (value) => setUrlState({ startDate: value, page: 1 });
+  const setEndDate = (value) => setUrlState({ endDate: value, page: 1 });
+  const setSelectedMonth = (value) => setUrlState({ month: value, page: 1 });
+  const setSelectedYear = (value) => setUrlState({ year: value, page: 1 });
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setEmployeeStatus = (value) => setUrlState({ employeeStatus: value, page: 1 });
+  const setAttendanceStatus = (value) => setUrlState({ attendanceStatus: value, page: 1 });
+  const setLeaveStatus = (value) => setUrlState({ leaveStatus: value, page: 1 });
+  const setPayrollStatus = (value) => setUrlState({ payrollStatus: value, page: 1 });
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
 
   const [employeeData, setEmployeeData] = useState(null);
@@ -202,21 +233,6 @@ const Reports = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
-
-  const [selectedMonth, setSelectedMonth] = useState(
-    currentDate.getMonth() + 1,
-  );
-
-  const [selectedYear, setSelectedYear] = useState(currentDate.getFullYear());
-
-  const [search, setSearch] = useState("");
-  const [employeeStatus, setEmployeeStatus] = useState("ALL");
-  const [attendanceStatus, setAttendanceStatus] = useState("ALL");
-  const [leaveStatus, setLeaveStatus] = useState("ALL");
-  const [payrollStatus, setPayrollStatus] = useState("ALL");
 
   const [toast, setToast] = useState("");
 

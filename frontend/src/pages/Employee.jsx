@@ -23,6 +23,7 @@ import {
 
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import useUrlQueryState from "../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
   DatePicker,
@@ -58,29 +59,59 @@ const initialFormData = {
   },
 };
 
-const EMPTY_EMPLOYEE_FILTERS = {
-  search: "",
-  departmentId: "",
-  employmentStatus: "",
-  employmentType: "",
-};
-
 const Employees = () => {
   const { accessToken } = useAuth();
+
+  const [urlState, setUrlState] = useUrlQueryState({
+    deleted: false,
+    search: "",
+    departmentId: "",
+    employmentStatus: "",
+    employmentType: "",
+    page: 1,
+    deletedPage: 1,
+  });
+  const showDeleted = urlState.deleted;
+  const appliedFilters = useMemo(
+    () => ({
+      search: urlState.search,
+      departmentId: urlState.departmentId,
+      employmentStatus: urlState.employmentStatus,
+      employmentType: urlState.employmentType,
+    }),
+    [
+      urlState.search,
+      urlState.departmentId,
+      urlState.employmentStatus,
+      urlState.employmentType,
+    ],
+  );
+  const [draftFilters, setDraftFilters] = useState(null);
+  const search = draftFilters?.search ?? urlState.search;
+  const departmentFilter = draftFilters?.departmentId ?? urlState.departmentId;
+  const employmentStatusFilter =
+    draftFilters?.employmentStatus ?? urlState.employmentStatus;
+  const employmentTypeFilter =
+    draftFilters?.employmentType ?? urlState.employmentType;
+  const updateDraftFilter = (key, value) =>
+    setDraftFilters((current) => ({
+      ...appliedFilters,
+      ...current,
+      [key]: value,
+    }));
+  const setSearch = (value) => updateDraftFilter("search", value);
+  const setDepartmentFilter = (value) =>
+    updateDraftFilter("departmentId", value);
+  const setEmploymentStatusFilter = (value) =>
+    updateDraftFilter("employmentStatus", value);
+  const setEmploymentTypeFilter = (value) =>
+    updateDraftFilter("employmentType", value);
 
   const [employeeList, setEmployeeList] = useState([]);
   const [deletedEmployees, setDeletedEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
 
-  const [showDeleted, setShowDeleted] = useState(false);
   const departmentsRequestRef = useRef(null);
-
-  // SEARCH AND FILTER STATES
-  const [search, setSearch] = useState("");
-  const [departmentFilter, setDepartmentFilter] = useState("");
-  const [employmentStatusFilter, setEmploymentStatusFilter] = useState("");
-  const [employmentTypeFilter, setEmploymentTypeFilter] = useState("");
-  const [appliedFilters, setAppliedFilters] = useState(EMPTY_EMPLOYEE_FILTERS);
 
   // SERVER-SIDE PAGINATION
   const [pagination, setPagination] = useState({
@@ -336,31 +367,34 @@ const Employees = () => {
   }, [authConfig]);
 
   // FETCH DELETED EMPLOYEES
-  const fetchDeletedEmployees = async (page = 1) => {
-    setPageLoading(true);
-    try {
-      const response = await api.get(
-        `/employees/deleted?page=${page}&limit=10&view=directory`,
-        authConfig,
-      );
-      setDeletedEmployees(response.data.employees || []);
-      setDeletedPagination(response.data.pagination || {
-        currentPage: response.data.currentPage || page,
-        limit: 10,
-        totalItems: response.data.totalEmployees || 0,
-        totalPages: response.data.totalPages || 0,
-      });
-    } catch (error) {
-      console.error("Fetch deleted employees error:", error);
+  const fetchDeletedEmployees = useCallback(
+    async (page = 1) => {
+      setPageLoading(true);
+      try {
+        const response = await api.get(
+          `/employees/deleted?page=${page}&limit=10&view=directory`,
+          authConfig,
+        );
+        setDeletedEmployees(response.data.employees || []);
+        setDeletedPagination(response.data.pagination || {
+          currentPage: response.data.currentPage || page,
+          limit: 10,
+          totalItems: response.data.totalEmployees || 0,
+          totalPages: response.data.totalPages || 0,
+        });
+      } catch (error) {
+        console.error("Fetch deleted employees error:", error);
 
-      showNotification(
-        "error",
-        error.response?.data?.message || "Failed to fetch deleted employees.",
-      );
-    } finally {
-      setPageLoading(false);
-    }
-  };
+        showNotification(
+          "error",
+          error.response?.data?.message || "Failed to fetch deleted employees.",
+        );
+      } finally {
+        setPageLoading(false);
+      }
+    },
+    [authConfig, showNotification],
+  );
 
   // REFRESH EMPLOYEES
   const refreshEmployees = async () => {
@@ -420,8 +454,7 @@ const Employees = () => {
     Promise.resolve().then(() => {
       if (!active) return;
 
-      // Every new search/filter starts from page 1.
-      fetchEmployees(1, appliedFilters);
+      fetchEmployees(urlState.page, appliedFilters);
     });
 
     return () => {
@@ -431,8 +464,21 @@ const Employees = () => {
     accessToken,
     showDeleted,
     appliedFilters,
+    urlState.page,
     fetchEmployees,
   ]);
+
+  useEffect(() => {
+    if (!accessToken || !showDeleted) return;
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchDeletedEmployees(urlState.deletedPage);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, showDeleted, urlState.deletedPage, fetchDeletedEmployees]);
 
   // ADD EMPLOYEE
   const handleAddEmployee = async (e) => {
@@ -456,6 +502,7 @@ const Employees = () => {
       setShowModal(false);
       setFormData(initialFormData);
 
+      setUrlState("page", 1);
       await Promise.all([
         fetchEmployees(1, activeFilters),
         fetchPendingEmployeeCount(),
@@ -635,7 +682,7 @@ const Employees = () => {
 
       await Promise.all([
         refreshEmployees(),
-        fetchDeletedEmployees(),
+        fetchDeletedEmployees(urlState.deletedPage),
       ]);
 
       showNotification("success", "Employee deleted successfully.");
@@ -668,7 +715,7 @@ const Employees = () => {
 
       await Promise.all([
         refreshEmployees(),
-        fetchDeletedEmployees(),
+        fetchDeletedEmployees(urlState.deletedPage),
       ]);
 
       showNotification("success", "Employee restored successfully.");
@@ -686,18 +733,16 @@ const Employees = () => {
 
   // TOGGLE DELETED EMPLOYEES
   const handleToggleDeleted = async () => {
-    if (!showDeleted) {
-      await fetchDeletedEmployees();
-    }
-
-    setShowDeleted((previous) => !previous);
-    setSearch("");
-    setDepartmentFilter("");
-    setEmploymentStatusFilter("");
-    setEmploymentTypeFilter("");
-    setAppliedFilters((current) =>
-      Object.values(current).some(Boolean) ? EMPTY_EMPLOYEE_FILTERS : current,
-    );
+    setUrlState({
+      deleted: !showDeleted,
+      search: "",
+      departmentId: "",
+      employmentStatus: "",
+      employmentType: "",
+      page: 1,
+      deletedPage: 1,
+    });
+    setDraftFilters(null);
   };
 
   // DELETED EMPLOYEES LOCAL SEARCH
@@ -721,7 +766,7 @@ const Employees = () => {
   // REFRESH BUTTON
   const handleRefresh = async () => {
     if (showDeleted) {
-      await fetchDeletedEmployees();
+      await fetchDeletedEmployees(urlState.deletedPage);
     } else {
       await Promise.all([refreshEmployees(), fetchPendingEmployeeCount()]);
     }
@@ -737,22 +782,26 @@ const Employees = () => {
       employmentType: employmentTypeFilter,
     };
 
-    setAppliedFilters((current) =>
-      Object.keys(nextFilters).every((key) => current[key] === nextFilters[key])
-        ? current
-        : nextFilters,
-    );
+    setUrlState({
+      search: nextFilters.search,
+      departmentId: nextFilters.departmentId,
+      employmentStatus: nextFilters.employmentStatus,
+      employmentType: nextFilters.employmentType,
+      page: 1,
+    });
+    setDraftFilters(null);
   };
 
   // CLEAR FILTERS
   const handleClearFilters = () => {
-    setSearch("");
-    setDepartmentFilter("");
-    setEmploymentStatusFilter("");
-    setEmploymentTypeFilter("");
-    setAppliedFilters((current) =>
-      Object.values(current).some(Boolean) ? EMPTY_EMPLOYEE_FILTERS : current,
-    );
+    setUrlState({
+      search: "",
+      departmentId: "",
+      employmentStatus: "",
+      employmentType: "",
+      page: 1,
+    });
+    setDraftFilters(null);
   };
 
   return (
@@ -1148,8 +1197,8 @@ const Employees = () => {
                 size="sm"
                 disabled={pageLoading || (showDeleted ? deletedPagination.currentPage <= 1 : !pagination.hasPrevPage)}
                 onClick={() => showDeleted
-                  ? fetchDeletedEmployees(deletedPagination.currentPage - 1)
-                  : fetchEmployees(pagination.currentPage - 1, activeFilters)}
+                  ? setUrlState("deletedPage", deletedPagination.currentPage - 1)
+                  : setUrlState("page", pagination.currentPage - 1)}
               >
                 Previous
               </Button>
@@ -1160,8 +1209,8 @@ const Employees = () => {
                 size="sm"
                 disabled={pageLoading || (showDeleted ? deletedPagination.currentPage >= deletedPagination.totalPages : !pagination.hasNextPage)}
                 onClick={() => showDeleted
-                  ? fetchDeletedEmployees(deletedPagination.currentPage + 1)
-                  : fetchEmployees(pagination.currentPage + 1, activeFilters)}
+                  ? setUrlState("deletedPage", deletedPagination.currentPage + 1)
+                  : setUrlState("page", pagination.currentPage + 1)}
               >
                 Next
               </Button>

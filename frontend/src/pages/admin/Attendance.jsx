@@ -14,6 +14,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import { getAttendanceMetrics } from "../../utils/attendanceMetrics";
 import {
   dateTimeInputToIso,
@@ -109,18 +110,31 @@ const requestAttendanceRecords = async (accessToken, filters = {}) => {
 
 const Attendance = () => {
   const { accessToken } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    date: "",
+    month: "",
+    department: "ALL",
+    status: "ALL",
+  });
+  const { page, search } = urlState;
+  const selectedDate = urlState.date;
+  const selectedMonth = urlState.month;
+  const selectedDepartment = urlState.department;
+  const selectedStatus = urlState.status;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setSelectedDate = (value) => setUrlState({ date: value, page: 1 });
+  const setSelectedMonth = (value) => setUrlState({ month: value, page: 1 });
+  const setSelectedDepartment = (value) => setUrlState({ department: value, page: 1 });
+  const setSelectedStatus = (value) => setUrlState({ status: value, page: 1 });
 
   const [attendance, setAttendance] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [search, setSearch] = useState("");
-  const [selectedDate, setSelectedDate] = useState("");
-  const [selectedMonth, setSelectedMonth] = useState("");
-  const [selectedDepartment, setSelectedDepartment] = useState("ALL");
-  const [selectedStatus, setSelectedStatus] = useState("ALL");
   const [departments, setDepartments] = useState([]);
   const [timezone, setTimezone] = useState("Asia/Kolkata");
 

@@ -20,6 +20,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
@@ -351,21 +352,31 @@ function DepartmentDetails({ department, onClose }) {
 export default function Departments() {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({
+    tab: "active",
+    search: "",
+    status: "ALL",
+    page: 1,
+    deletedPage: 1,
+  });
+  const { search, page, deletedPage } = urlState;
+  const activeTab = urlState.tab;
+  const statusFilter = urlState.status;
+  const setActiveTab = (value) => setUrlState({ tab: value, page: 1 });
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+  const setPage = (value) => setUrlState("page", value);
+  const setDeletedPage = (value) => setUrlState("deletedPage", value);
+
   const [departments, setDepartments] = useState([]);
   const [deletedDepartments, setDeletedDepartments] = useState([]);
   const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [deletedPage, setDeletedPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState("active");
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-
-  const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalDepartments, setTotalDepartments] = useState(0);
 

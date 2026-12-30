@@ -20,6 +20,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
   IconButton,
@@ -595,16 +596,21 @@ function DetailsModal({ salary, onClose, onEdit }) {
 
 export default function SalaryStructure() {
   const { accessToken } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+  });
+  const { page, search } = urlState;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
 
   const [salaryStructures, setSalaryStructures] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
 
-  const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editingSalary, setEditingSalary] = useState(null);
   const [selectedSalary, setSelectedSalary] = useState(null);

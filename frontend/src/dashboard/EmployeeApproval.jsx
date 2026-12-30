@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
+import useUrlQueryState from "../hooks/useUrlQueryState";
 import { ModalShell, PaginationControls } from "../components/ui";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import EmployeeAvatar from "../components/EmployeeAvatar";
@@ -68,6 +69,10 @@ function EmployeeApprovalActions({ employee, onOpen, compact = false }) {
 const EmployeeApproval = () => {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({ page: 1 });
+  const { page } = urlState;
+  const setPage = (value) => setUrlState("page", value);
+
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
@@ -94,43 +99,11 @@ const EmployeeApproval = () => {
     : "Not provided";
 
   // Fetch pending employees
-  const fetchPendingEmployees = async (page = 1) => {
-    try {
-      setLoading(true);
-
-      const response = await api.get(
-        `/employees/pending?page=${page}&limit=10&view=approval`,
-        {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-        },
-      );
-
-      setEmployees(response.data.employees || []);
-      setPagination(response.data.pagination || {
-        currentPage: page,
-        limit: 10,
-        totalItems: response.data.count || 0,
-        totalPages: Math.ceil((response.data.count || 0) / 10),
-      });
-    } catch (error) {
-      console.log("Fetch error:", error.response?.data || error.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Initial API call
-  useEffect(() => {
-    if (!accessToken) return;
-
-    let ignore = false;
-
-    const loadEmployees = async () => {
+  const fetchPendingEmployees = useCallback(
+    async (requestedPage = page) => {
       try {
         const response = await api.get(
-          "/employees/pending?page=1&limit=10&view=approval",
+          `/employees/pending?page=${requestedPage}&limit=10&view=approval`,
           {
             headers: {
               Authorization: `Bearer ${accessToken}`,
@@ -138,32 +111,34 @@ const EmployeeApproval = () => {
           },
         );
 
-        if (!ignore) {
-          setEmployees(response.data.employees || []);
-          setPagination(response.data.pagination || {
-            currentPage: 1,
-            limit: 10,
-            totalItems: response.data.count || 0,
-            totalPages: Math.ceil((response.data.count || 0) / 10),
-          });
-        }
+        setEmployees(response.data.employees || []);
+        setPagination(response.data.pagination || {
+          currentPage: requestedPage,
+          limit: 10,
+          totalItems: response.data.count || 0,
+          totalPages: Math.ceil((response.data.count || 0) / 10),
+        });
       } catch (error) {
-        if (!ignore) {
-          console.log("Fetch error:", error.response?.data || error.message);
-        }
+        console.log("Fetch error:", error.response?.data || error.message);
       } finally {
-        if (!ignore) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
-    };
+    },
+    [accessToken, page],
+  );
 
-    loadEmployees();
+  useEffect(() => {
+    if (!accessToken) return undefined;
+
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchPendingEmployees(page);
+    });
 
     return () => {
-      ignore = true;
+      active = false;
     };
-  }, [accessToken]);
+  }, [accessToken, page, fetchPendingEmployees]);
 
   // Open popup
   const openModal = (employee, type) => {
@@ -214,7 +189,7 @@ const EmployeeApproval = () => {
       setSelectedEmployee(null);
       setModalType("");
 
-      await fetchPendingEmployees();
+      await fetchPendingEmployees(page);
     } catch (error) {
       console.log("Approve error:", error.response?.data || error.message);
 
@@ -259,7 +234,7 @@ const EmployeeApproval = () => {
       setModalType("");
       setRemarks("");
 
-      await fetchPendingEmployees();
+      await fetchPendingEmployees(page);
     } catch (error) {
       console.log("Reject error:", error.response?.data || error.message);
 
@@ -281,7 +256,7 @@ const EmployeeApproval = () => {
         actions={
           <PageHeaderAction
             icon={RefreshCw}
-            onClick={fetchPendingEmployees}
+            onClick={() => fetchPendingEmployees(page)}
             loading={loading}
             aria-label="Refresh pending employee requests"
             title="Refresh pending employee requests"
@@ -559,7 +534,7 @@ const EmployeeApproval = () => {
           pagination={pagination}
           itemLabel="pending requests"
           loading={loading}
-          onPageChange={fetchPendingEmployees}
+          onPageChange={setPage}
         />
       </section>
 

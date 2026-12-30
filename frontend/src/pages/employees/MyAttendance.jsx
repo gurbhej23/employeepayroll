@@ -17,6 +17,7 @@ import {
 
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/api";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import { getAttendanceMetrics } from "../../utils/attendanceMetrics";
 import {
   formatStoredDate,
@@ -80,20 +81,31 @@ const statusFilterOptions = [
 const MyAttendance = () => {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    status: "ALL",
+    from: "",
+    to: "",
+  });
+  const { page, search } = urlState;
+  const statusFilter = urlState.status;
+  const fromDate = urlState.from;
+  const toDate = urlState.to;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+  const setFromDate = (value) => setUrlState({ from: value, page: 1 });
+  const setToDate = (value) => setUrlState({ to: value, page: 1 });
+
   const [attendance, setAttendance] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [timezone, setTimezone] = useState("Asia/Kolkata");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [actionLoading, setActionLoading] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
 
   const today = getDateKeyInTimezone(new Date(), timezone);
   const todayLabel = new Date().toLocaleDateString("en-IN", {

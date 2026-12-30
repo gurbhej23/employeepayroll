@@ -16,6 +16,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import { Button, Card, DataTable, Input, Notice, Select, StatCard, PaginationControls } from "../../components/ui";
 import IconButton from "../../components/ui/IconButton";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
@@ -34,15 +35,21 @@ const requestLeaves = async (accessToken, page = 1) => {
 
 const LeaveManagement = () => {
   const { accessToken } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    status: "ALL",
+  });
+  const { page, search } = urlState;
+  const filterStatus = urlState.status;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setFilterStatus = (value) => setUrlState("status", value);
 
   const [leaves, setLeaves] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-
-  const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState("ALL");
 
   const [selectedLeave, setSelectedLeave] = useState(null);
   const [actionType, setActionType] = useState("");

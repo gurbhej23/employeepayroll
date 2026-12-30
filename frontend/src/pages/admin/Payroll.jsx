@@ -19,6 +19,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
@@ -606,20 +607,30 @@ function PayrollDetailsModal({ payroll, onClose }) {
 
 export default function Payroll() {
   const { accessToken } = useAuth();
+  const [urlState, setUrlState] = useUrlQueryState({
+    page: 1,
+    search: "",
+    status: "ALL",
+    month: "ALL",
+    year: "ALL",
+  });
+  const { page, search } = urlState;
+  const statusFilter = urlState.status;
+  const monthFilter = urlState.month;
+  const yearFilter = urlState.year;
+  const setPage = (value) => setUrlState("page", value);
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setStatusFilter = (value) => setUrlState({ status: value, page: 1 });
+  const setMonthFilter = (value) => setUrlState({ month: value, page: 1 });
+  const setYearFilter = (value) => setUrlState({ year: value, page: 1 });
 
   const [payrolls, setPayrolls] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [page, setPage] = useState(1);
   const [employees, setEmployees] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [processing, setProcessing] = useState(false);
   const [paying, setPaying] = useState(false);
-
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ALL");
-  const [monthFilter, setMonthFilter] = useState("ALL");
-  const [yearFilter, setYearFilter] = useState("ALL");
 
   const [showGenerate, setShowGenerate] = useState(false);
   const [selectedPayroll, setSelectedPayroll] = useState(null);

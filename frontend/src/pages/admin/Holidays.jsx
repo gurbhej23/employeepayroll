@@ -21,6 +21,7 @@ import {
 
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
   IconButton,
@@ -183,16 +184,28 @@ const EmptyState = ({ onReset }) => (
 const Holidays = () => {
   const { accessToken } = useAuth();
 
+  const [urlState, setUrlState] = useUrlQueryState({
+    search: "",
+    type: "ALL",
+    date: "ALL",
+    sort: "ASC",
+    page: 1,
+  });
+  const { search, page } = urlState;
+  const typeFilter = urlState.type;
+  const dateFilter = urlState.date;
+  const sortOrder = urlState.sort;
+  const setSearch = (value) => setUrlState({ search: value, page: 1 });
+  const setTypeFilter = (value) => setUrlState("type", value);
+  const setDateFilter = (value) => setUrlState("date", value);
+  const setSortOrder = (value) => setUrlState({ sort: value, page: 1 });
+  const setPage = (value) => setUrlState("page", value);
+
   const [holidays, setHolidays] = useState([]);
   const [tableHolidays, setTableHolidays] = useState([]);
   const [pagination, setPagination] = useState({ currentPage: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-
-  const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("ALL");
-  const [dateFilter, setDateFilter] = useState("ALL");
-  const [sortOrder, setSortOrder] = useState("ASC");
 
   const [showModal, setShowModal] = useState(false);
   const [showDetails, setShowDetails] = useState(false);
@@ -214,8 +227,6 @@ const Holidays = () => {
     type: "PUBLIC",
     description: "",
   });
-
-  const [page, setPage] = useState(1);
 
   // AUTH HEADERS
   const headers = useMemo(

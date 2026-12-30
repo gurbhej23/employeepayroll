@@ -2,12 +2,8 @@ import { Link } from "react-router-dom";
 
 import EmployeeAvatar from "../EmployeeAvatar";
 import {
-  Clock3,
   RefreshCw,
   CalendarDays,
-  LogIn,
-  LogOut,
-  Timer,
   Users,
   Calendar,
   Eye,
@@ -36,9 +32,8 @@ export function ClockInOut({
   error = "",
   onRefresh,
 }) {
-  const attendance = attendanceRecords.filter((record) => record.checkIn);
+  const checkedInRecords = attendanceRecords.filter((record) => record.checkIn);
 
-  // Format time
   const formatTime = (date) => {
     if (!date) return "--:--";
 
@@ -50,14 +45,6 @@ export function ClockInOut({
     });
   };
 
-  // Format working hours
-  const formatHours = (hours) => {
-    if (hours === undefined || hours === null) return "In Progress";
-
-    return `${Number(hours).toFixed(2)} hrs`;
-  };
-
-  // Status styling
   const getStatusStyle = (status) => {
     const styles = {
       PRESENT: "bg-emerald-50 text-emerald-700",
@@ -72,7 +59,7 @@ export function ClockInOut({
   };
 
   const checkedInEmployeeCount = new Set(
-    attendance.map(
+    checkedInRecords.map(
       (record) =>
         record.employeeId?._id ||
         record.employeeId?.employmentInfo?.employeeCode ||
@@ -85,226 +72,171 @@ export function ClockInOut({
   );
 
   return (
-    <div className="flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-        <div>
-          <h3 className="whitespace-nowrap text-[17px] font-bold text-gray-800">
+    <section className="flex h-fit max-h-[calc(100dvh_-_2rem)] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+        <div className="min-w-0">
+          <h3 className="truncate text-[15px] font-bold text-slate-900">
             Clock-In / Out
           </h3>
-
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-0.5 text-[11px] text-slate-500">
             Today's employee attendance
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
             aria-label="Show today's employee attendance"
-            className="hidden items-center gap-1 rounded-lg bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-blue-600 disabled:opacity-50 sm:flex"
+            className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 sm:px-3"
           >
-            <CalendarDays size={14} />
+            <CalendarDays size={14} aria-hidden="true" />
             Today
           </button>
-
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
             aria-label="Refresh today's employee attendance"
             title="Refresh attendance"
-            className="rounded-lg border border-gray-200 p-2 text-gray-500
-            transition hover:bg-gray-50 hover:text-blue-600 disabled:opacity-50"
+            className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50 hover:text-indigo-700 disabled:opacity-50"
           >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+            <RefreshCw
+              size={15}
+              className={loading ? "animate-spin" : ""}
+              aria-hidden="true"
+            />
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Attendance Content */}
-      <div className="flex-1 space-y-3 p-4">
+      <div className="min-h-0 max-h-[350px] flex-1 space-y-2 overflow-y-auto overscroll-contain p-3">
         {loading && (
-          <div className="py-8 text-center">
+          <div className="flex min-h-36 flex-col items-center justify-center py-8 text-center">
             <RefreshCw
               size={22}
-              className="mx-auto animate-spin text-blue-600"
+              className="animate-spin text-indigo-600"
+              aria-hidden="true"
             />
-            <p className="mt-2 text-sm text-gray-500">Loading attendance...</p>
+            <p className="mt-2 text-sm text-slate-500">Loading attendance...</p>
           </div>
         )}
 
         {!loading && error && (
-          <div className="rounded-lg bg-red-50 p-4 text-center">
-            <p className="text-sm text-red-600">{error}</p>
-
+          <div className="rounded-xl border border-rose-100 bg-rose-50 p-4 text-center">
+            <p className="text-sm text-rose-700">{error}</p>
             <button
               type="button"
               onClick={onRefresh}
-              className="mt-2 text-sm font-semibold text-blue-600"
+              className="mt-2 text-sm font-semibold text-indigo-700 hover:underline"
             >
               Try Again
             </button>
           </div>
         )}
 
-        {!loading && !error && attendance.length === 0 && (
-          <div className="py-8 text-center">
-            <Users size={30} className="mx-auto text-gray-300" />
-
-            <p className="mt-3 text-sm font-medium text-gray-700">
-              No check-ins yet today
+        {!loading && !error && attendanceRecords.length === 0 && (
+          <div className="flex min-h-36 flex-col items-center justify-center py-8 text-center">
+            <Users size={30} className="text-slate-300" aria-hidden="true" />
+            <p className="mt-3 text-sm font-medium text-slate-700">
+              No attendance records yet today
             </p>
-
-            <p className="mt-1 text-xs text-gray-400">
-              Employee check-ins will appear here.
+            <p className="mt-1 text-xs text-slate-400">
+              Employee attendance will appear here.
             </p>
           </div>
         )}
 
         {!loading &&
           !error &&
-          attendance.map((record) => {
+          attendanceRecords.map((record) => {
             const employee = record.employeeId;
-
             const employeeName =
-              [
-                employee?.personalInfo?.firstName,
-                employee?.personalInfo?.lastName,
-              ]
+              [employee?.personalInfo?.firstName, employee?.personalInfo?.lastName]
                 .filter(Boolean)
                 .join(" ") || "Employee";
-
             const employeeCode =
               employee?.employmentInfo?.employeeCode || "Employee";
-
             const status = record.status || "PRESENT";
+            const primaryStatus = status === "LATE" ? "PRESENT" : status;
+            const showLateBadge =
+              (status === "PRESENT" || status === "LATE") &&
+              isLateAttendance(record);
+            const statusLabel = primaryStatus
+              .replaceAll("_", " ")
+              .toLowerCase()
+              .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
             return (
-              <div
+              <article
                 key={record._id}
-                className="rounded-xl border border-slate-200 bg-white p-3
-              transition hover:border-blue-200 hover:shadow-sm"
+                className="flex min-h-[56px] items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 transition hover:border-indigo-200 hover:bg-slate-50/60 sm:gap-3 sm:px-3"
               >
-                {/* Employee Information */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    {/* Avatar */}
-                    <EmployeeAvatar
-                      employee={employee}
-                      name={employeeName}
-                      className="h-10 w-10 rounded-full text-sm"
-                      fallbackClassName="bg-blue-100 text-blue-700"
-                    />
-
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-gray-800">
-                        {employeeName}
-                      </p>
-
-                      <p className="text-xs text-gray-500">{employeeCode}</p>
-                    </div>
-                  </div>
-
-                  {/* Check-in Badge */}
-                  <div
-                    title={`Checked in at ${formatTime(record.checkIn)}`}
-                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold tabular-nums text-emerald-700"
-                  >
-                    <Clock3 size={12} />
-                    {formatTime(record.checkIn)}
-                  </div>
-                </div>
-
-                {/* Attendance Details */}
-                <div
-                  className="mt-4 grid grid-cols-3 gap-2 rounded-xl
-              bg-slate-50 p-3"
-                >
-                  <div>
-                    <p className="mb-1 flex items-center gap-1 text-xs text-gray-500">
-                      <LogIn size={12} className="text-emerald-600" />
-                      Clock In
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                  <EmployeeAvatar
+                    employee={employee}
+                    name={employeeName}
+                    className="h-9 w-9 rounded-full text-xs"
+                    fallbackClassName="bg-blue-100 text-blue-700"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-slate-900 sm:text-sm">
+                      {employeeName}
                     </p>
-
-                    <p className="text-xs font-semibold tabular-nums text-gray-800">
-                      {formatTime(record.checkIn)}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="mb-1 flex items-center gap-1 text-xs text-gray-500">
-                      <LogOut size={12} className="text-red-500" />
-                      Clock Out
-                    </p>
-
-                    <p className="text-xs font-semibold tabular-nums text-gray-800">
+                    <p
+                      className="truncate text-[10px] text-slate-500 sm:text-[11px]"
+                      title={`${employeeCode} | In ${formatTime(record.checkIn)} | Out ${formatTime(record.checkOut)}`}
+                    >
+                      {employeeCode} | In {formatTime(record.checkIn)} | Out{" "}
                       {formatTime(record.checkOut)}
                     </p>
                   </div>
-
-                  <div>
-                    <p className="mb-1 flex items-center gap-1 text-xs text-gray-500">
-                      <Timer size={12} className="text-amber-500" />
-                      Working
-                    </p>
-
-                    <p className="text-xs font-semibold tabular-nums text-gray-800">
-                      {record.checkOut
-                        ? formatHours(record.workingHours)
-                        : "In Progress"}
-                    </p>
-                  </div>
                 </div>
 
-                {/* Footer */}
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                   <span
-                    className={`rounded-full px-2.5 py-1 text-xs
-                font-semibold ${getStatusStyle(status)}`}
+                    className={`rounded-full px-2 py-1 text-[9px] font-semibold sm:text-[10px] ${getStatusStyle(primaryStatus)}`}
                   >
-                    {status.replace("_", " ")}
+                    {statusLabel}
                   </span>
-
-                  <p className="text-xs text-gray-400">
-                    Marked by: {record.markedBy?.fullName || "System"}
-                  </p>
+                  {showLateBadge && (
+                    <span className="rounded-full bg-orange-50 px-2 py-1 text-[9px] font-semibold text-orange-700 sm:text-[10px]">
+                      Late
+                    </span>
+                  )}
                 </div>
-              </div>
+              </article>
             );
           })}
 
-        {!loading && !error && attendance.length === 1 && activeEmployeeCount > 0 && (
-          <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
-            {notCheckedInCount > 0 ? (
-              <>
-                <span className="tabular-nums">{notCheckedInCount}</span> active{" "}
-                {notCheckedInCount === 1 ? "employee" : "employees"} not checked
-                in yet
-              </>
-            ) : (
-              "All active employees are currently checked in."
-            )}
-          </p>
-        )}
+        {!loading &&
+          !error &&
+          checkedInRecords.length === 1 &&
+          activeEmployeeCount > 0 && (
+            <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              {notCheckedInCount > 0 ? (
+                <>
+                  <span className="tabular-nums">{notCheckedInCount}</span> active{" "}
+                  {notCheckedInCount === 1 ? "employee" : "employees"} not checked
+                  in yet
+                </>
+              ) : (
+                "All active employees are currently checked in."
+              )}
+            </p>
+          )}
       </div>
 
-      {/* Footer */}
-      {!loading && !error && (
-        <div className="mt-auto border-t border-gray-100 p-3">
-          <Link
-            to="/admin/attendance"
-            className="block w-full rounded-lg border border-gray-200
-            bg-gray-50 py-2.5 text-center text-xs font-semibold
-            text-gray-700 transition hover:bg-blue-50 hover:text-blue-600"
-          >
-            View All Attendance
-          </Link>
-        </div>
-      )}
-    </div>
+      <footer className="shrink-0 border-t border-slate-100 p-2.5">
+        <Link
+          to="/admin/attendance"
+          className="block min-h-10 w-full rounded-lg border border-slate-200 bg-slate-50 py-2.5 text-center text-xs font-semibold text-slate-700 transition hover:border-indigo-100 hover:bg-indigo-50 hover:text-indigo-700"
+        >
+          View All Attendance
+        </Link>
+      </footer>
+    </section>
   );
 }
 
@@ -351,7 +283,7 @@ export function AttendanceOverviewCard({
   };
 
   return (
-    <section className="flex h-full min-w-0 flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <section className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5">
         <div>
@@ -389,7 +321,7 @@ export function AttendanceOverviewCard({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col">
+      <div className="flex flex-col">
       {/* Loading */}
       {loading && (
         <div className="flex h-56 items-center justify-center">
@@ -413,7 +345,7 @@ export function AttendanceOverviewCard({
 
       {/* Main Content */}
       {!loading && !error && (
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-col">
           {/* Semi Donut Chart */} 
 
           {/* Status Breakdown */}
@@ -478,7 +410,7 @@ export function AttendanceOverviewCard({
           </div>
 
           {/* Absentees Footer */}
-          <div className="mt-auto flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3">
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3.5 py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 title="Counts employees explicitly marked ABSENT; employees without an attendance record are not included."

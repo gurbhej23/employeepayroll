@@ -6,6 +6,9 @@ const Employee = require("../models/Employee");
 const User = require("../models/User");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
+const BANK_DETAILS_LIST_PROJECTION =
+    "_id employeeId accountHolderName accountNumber bankName branchName ifscCode accountType isVerified";
+
 // Hide account number in API responses
 const formatBankDetails = (details) => {
     const data = details.toObject();
@@ -121,10 +124,15 @@ const getAllBankDetails = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+        const bankDetailsQuery = EmployeeBankDetails.find(filter);
+        if (req.query.view === "list") {
+            bankDetailsQuery.select(BANK_DETAILS_LIST_PROJECTION);
+        } else {
+            bankDetailsQuery.populate("verifiedBy", "fullName email");
+        }
         const [bankDetails, totalItems] = await Promise.all([
-            EmployeeBankDetails.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-                .populate("verifiedBy", "fullName email")
+            bankDetailsQuery
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -167,7 +175,7 @@ const getBankDetailsByEmployee = async (req, res) => {
         })
             .populate(
                 "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
+                "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
             )
             .populate(
                 "verifiedBy",
@@ -215,7 +223,7 @@ const getBankDetailsById = async (req, res) => {
         })
             .populate(
                 "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
+                "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
             )
             .populate(
                 "verifiedBy",
@@ -443,10 +451,15 @@ const getDeletedBankDetails = async (req, res) => {
             isDeleted: true
         };
         const { page, limit, skip } = getPagination(req.query);
+        const bankDetailsQuery = EmployeeBankDetails.find(filter);
+        if (req.query.view === "list") {
+            bankDetailsQuery.select(BANK_DETAILS_LIST_PROJECTION);
+        } else {
+            bankDetailsQuery.populate("verifiedBy", "fullName email");
+        }
         const [bankDetails, totalItems] = await Promise.all([
-            EmployeeBankDetails.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-                .populate("verifiedBy", "fullName email")
+            bankDetailsQuery
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ updatedAt: -1 })
                 .skip(skip)
                 .limit(limit),

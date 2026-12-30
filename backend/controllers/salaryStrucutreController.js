@@ -159,7 +159,7 @@ const getAllSalaryStructures = async (req, res) => {
         const { page, limit, skip } = getPagination(req.query);
         const [salaryStructures, totalItems] = await Promise.all([
             SalaryStructure.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -199,7 +199,7 @@ const getSalaryStructureByEmployee = async (req, res) => {
             isActive: true
         }).populate(
             "employeeId",
-            "profileImage personalInfo employmentInfo.employeeCode"
+            "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
         );
 
         if (!salaryStructure) {

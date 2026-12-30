@@ -105,7 +105,7 @@ const BankDetails = () => {
 
       const response = await api.get("/bank-details", {
         headers,
-        params: { page: requestedPage, limit: 10 },
+        params: { page: requestedPage, limit: 10, view: "list" },
       });
 
       setBankDetails(response.data.bankDetails || []);
@@ -468,7 +468,7 @@ const BankDetails = () => {
     try {
       const response = await api.get("/bank-details/deleted", {
         headers,
-        params: { page: requestedPage, limit: 10 },
+        params: { page: requestedPage, limit: 10, view: "list" },
       });
 
       setDeletedBankDetails(response.data.bankDetails || []);

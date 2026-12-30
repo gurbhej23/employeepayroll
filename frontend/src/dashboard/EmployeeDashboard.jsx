@@ -32,45 +32,20 @@ import {
 const initialDashboardData = {
   employee: null,
   attendance: [],
+  pendingLeaveCount: 0,
   leaves: [],
+  payslipCount: 0,
   payslips: [],
   holidays: [],
   attendancePolicy: null,
 };
 
-const dashboardRequests = [
-  {
-    path: "/employees/me",
-    section: "profile",
-    key: "employee",
-    type: "object",
-  },
-  {
-    path: "/attendance/my-attendance",
-    section: "attendance",
-    key: "attendance",
-    type: "array",
-  },
-  {
-    path: "/leaves/my",
-    section: "leave requests",
-    key: "leaves",
-    type: "array",
-  },
-  { path: "/payroll/my", section: "payslips", key: "payslips", type: "array" },
-  {
-    path: "/holidays",
-    section: "holiday calendar",
-    key: "holidays",
-    type: "array",
-  },
-  {
-    path: "/attendance/policy",
-    section: "attendance settings",
-    key: "attendancePolicy",
-    responseKey: "policy",
-    type: "object",
-  },
+const dashboardSectionKeys = [
+  "employee",
+  "attendance",
+  "leaves",
+  "payslips",
+  "holidays",
 ];
 
 const getDateKey = (value, timezone = "Asia/Kolkata") => {
@@ -193,10 +168,7 @@ const EmployeeDashboard = () => {
         setLoading(false);
         setSectionErrors(
           Object.fromEntries(
-            dashboardRequests.map(({ key }) => [
-              key,
-              "Authentication required",
-            ]),
+            dashboardSectionKeys.map((key) => [key, "Authentication required"]),
           ),
         );
         setError("Please log in to view your employee dashboard.");
@@ -216,59 +188,39 @@ const EmployeeDashboard = () => {
       };
 
       try {
-        const results = await Promise.allSettled(
-          dashboardRequests.map(({ path }) => api.get(path, config)),
-        );
+        const response = await api.get("/dashboard/employee-summary", config);
+        const payload = response.data;
+        const summary = payload?.summary;
 
-        const nextErrors = {};
-        const updates = {};
+        if (
+          payload?.success !== true ||
+          !summary ||
+          !summary.employee ||
+          !Array.isArray(summary.attendance) ||
+          !Array.isArray(summary.leaves) ||
+          !Array.isArray(summary.payslips) ||
+          !Array.isArray(summary.holidays)
+        ) {
+          throw new Error(
+            payload?.message || "The server returned an unexpected response",
+          );
+        }
 
-        results.forEach((result, index) => {
-          const request = dashboardRequests[index];
-          if (result.status !== "fulfilled") {
-            nextErrors[request.key] =
-              result.reason?.response?.data?.message ||
-              result.reason?.message ||
-              "Request failed";
-            return;
-          }
-
-          const payload = result.value.data;
-          const value = payload?.[request.responseKey || request.key];
-          const validValue =
-            request.type === "array"
-              ? Array.isArray(value)
-              : value && typeof value === "object" && !Array.isArray(value);
-
-          if (payload?.success !== true || !validValue) {
-            nextErrors[request.key] =
-              payload?.message || "The server returned an unexpected response";
-            return;
-          }
-
-          updates[request.key] = value;
-        });
-
-        setDashboardData((previous) => ({ ...previous, ...updates }));
-        setSectionErrors(nextErrors);
-
-        const failedSections = dashboardRequests
-          .filter((request) => nextErrors[request.key])
-          .map((request) => request.section);
-
-        setError(
-          failedSections.length
-            ? `Could not load ${failedSections.join(", ")}. Refresh to try again.`
-            : "",
-        );
+        setDashboardData({ ...initialDashboardData, ...summary });
+        setSectionErrors({});
+        setError("");
       } catch (requestError) {
         console.error("Employee dashboard fetch error:", requestError);
         setSectionErrors(
           Object.fromEntries(
-            dashboardRequests.map(({ key }) => [key, "Request failed"]),
+            dashboardSectionKeys.map((key) => [key, "Request failed"]),
           ),
         );
-        setError("Unable to refresh dashboard data. Please try again.");
+        setError(
+          requestError.response?.data?.message ||
+            requestError.message ||
+            "Unable to refresh dashboard data. Please try again.",
+        );
       } finally {
         if (!silent) setLoading(false);
         setRefreshing(false);
@@ -309,9 +261,7 @@ const EmployeeDashboard = () => {
   const currentMonthAttendance = dashboardData.attendance.filter((record) =>
     getStoredDateKey(record.attendanceDate).startsWith(currentMonth),
   );
-  const pendingLeaveCount = dashboardData.leaves.filter(
-    (leave) => leave.status === "PENDING",
-  ).length;
+  const pendingLeaveCount = dashboardData.pendingLeaveCount;
   const latestPayslip = dashboardData.payslips[0];
   const todayKey = getDateKey(new Date(), timezone);
 
@@ -325,7 +275,7 @@ const EmployeeDashboard = () => {
           ),
         )
         .slice(0, 3),
-    [dashboardData.holidays, todayKey, timezone],
+    [dashboardData.holidays, todayKey],
   );
 
   const handleProfileImageUpload = async (e) => {
@@ -557,7 +507,7 @@ const EmployeeDashboard = () => {
             value={
               sectionErrors.payslips
                 ? "Unavailable"
-                : dashboardData.payslips.length
+                : dashboardData.payslipCount
             }
             description={
               sectionErrors.payslips

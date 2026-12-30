@@ -132,7 +132,7 @@ const EmployeeDocuments = () => {
 
       const response = await api.get("/employee-documents", {
         headers,
-        params: { page: requestedPage, limit: 10 },
+        params: { page: requestedPage, limit: 10, view: "list" },
       });
 
       setDocuments(response.data.documents || []);
@@ -155,7 +155,7 @@ const EmployeeDocuments = () => {
 
       const response = await api.get("/employee-documents/deleted", {
         headers,
-        params: { page: requestedPage, limit: 10 },
+        params: { page: requestedPage, limit: 10, view: "list" },
       });
 
       setDeletedDocuments(response.data.documents || []);

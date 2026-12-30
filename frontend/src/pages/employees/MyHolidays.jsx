@@ -108,8 +108,14 @@ const MyHolidays = () => {
 
       const headers = { Authorization: `Bearer ${accessToken}` };
       const [calendarResponse, tableResponse] = await Promise.all([
-        api.get("/holidays", { headers, params: { page: 1, limit: 100 } }),
-        api.get("/holidays", { headers, params: { page, limit: 10 } }),
+        api.get("/holidays", {
+          headers,
+          params: { page: 1, limit: 100, view: "calendar" },
+        }),
+        api.get("/holidays", {
+          headers,
+          params: { page, limit: 10, view: "calendar" },
+        }),
       ]);
 
       setHolidays(calendarResponse.data.holidays || []);

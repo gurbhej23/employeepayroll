@@ -16,6 +16,7 @@ const employeeBankDetailsRoutes = require("./routes/employeeBankDetailsRoutes");
 const employeeDocumentRoutes = require("./routes/employeeDocumentRoutes");
 const reportRoutes = require("./routes/reportRoutes");
 const departmentRoutes = require("./routes/departmentRoutes");
+const dashboardRoutes = require("./routes/dashboardRoutes");
 
 
 const connectDb = require("./config/db")
@@ -32,6 +33,7 @@ app.use("/api", userRouter);
 app.use("/api", protectedRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api", employeeRouter);
+app.use("/api/dashboard", dashboardRoutes);
 app.use("/api", attendanceRouter);
 app.use("/api", leaveRouter)
 app.use("/api", salaryStructureRouter);

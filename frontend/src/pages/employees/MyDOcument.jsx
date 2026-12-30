@@ -98,7 +98,7 @@ const MyDocuments = () => {
 
       const response = await api.get("/employee-documents/my", {
         headers: { Authorization: `Bearer ${accessToken}` },
-        params: { page, limit: 10 },
+        params: { page, limit: 10, view: "list" },
       });
 
       setDocuments(response.data.documents || []);

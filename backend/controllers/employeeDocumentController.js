@@ -8,6 +8,9 @@ const path = require("path");
 const fs = require("fs");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
+const DOCUMENT_LIST_PROJECTION =
+    "_id employeeId documentType documentName fileName fileType fileSize uploadedBy verificationStatus verifiedBy verifiedAt remarks createdAt updatedAt isDeleted";
+
 // Helper: format document response
 const formatDocument = (document) => {
     if (!document) return null;
@@ -167,9 +170,13 @@ const getAllDocuments = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+        const documentQuery = EmployeeDocument.find(filter);
+        if (req.query.view === "list") {
+            documentQuery.select(DOCUMENT_LIST_PROJECTION);
+        }
         const [documents, totalItems] = await Promise.all([
-            EmployeeDocument.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+            documentQuery
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .populate("uploadedBy", "fullName email")
                 .populate("verifiedBy", "fullName email")
                 .sort({ createdAt: -1 })
@@ -253,7 +260,7 @@ const getDocumentById = async (req, res) => {
         })
             .populate(
                 "employeeId",
-                "profileImage personalInfo employmentInfo.employeeCode"
+                "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
             )
             .populate("uploadedBy", "fullName email")
             .populate("verifiedBy", "fullName email");
@@ -400,9 +407,13 @@ const getDeletedDocuments = async (req, res) => {
             isDeleted: true
         };
         const { page, limit, skip } = getPagination(req.query);
+        const documentQuery = EmployeeDocument.find(filter);
+        if (req.query.view === "list") {
+            documentQuery.select(DOCUMENT_LIST_PROJECTION);
+        }
         const [documents, totalItems] = await Promise.all([
-            EmployeeDocument.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+            documentQuery
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .populate("uploadedBy", "fullName email")
                 .populate("verifiedBy", "fullName email")
                 .sort({ updatedAt: -1 })
@@ -505,8 +516,12 @@ const getMyDocuments = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+        const documentQuery = EmployeeDocument.find(filter);
+        if (req.query.view === "list") {
+            documentQuery.select(DOCUMENT_LIST_PROJECTION);
+        }
         const [documents, totalItems] = await Promise.all([
-            EmployeeDocument.find(filter)
+            documentQuery
                 .populate("uploadedBy", "fullName email")
                 .populate("verifiedBy", "fullName email")
                 .sort({ createdAt: -1 })

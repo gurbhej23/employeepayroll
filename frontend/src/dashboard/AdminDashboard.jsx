@@ -29,6 +29,9 @@ const AdminDashboard = () => {
   const [show, setShow] = useState(initialStats);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attendanceRecords, setAttendanceRecords] = useState([]);
+  const [attendanceLoading, setAttendanceLoading] = useState(true);
+  const [attendanceError, setAttendanceError] = useState("");
 
   // --------------------------------
   // FETCH DASHBOARD DATA
@@ -37,101 +40,59 @@ const AdminDashboard = () => {
   const requestDashboardData = useCallback(async () => {
     if (!accessToken) return null;
 
-    const config = {
+    const response = await api.get("/dashboard/admin-summary", {
       headers: {
         Authorization: `Bearer ${accessToken}`,
       },
-    };
+    });
 
-    const [
-      employeeResponse,
-      pendingEmployeeResponse,
-      payrollResponse,
-      attendanceResponse,
-      leaveResponse,
-    ] = await Promise.all([
-      api.get("/employees?page=1&limit=100", config),
-      api.get("/employees/pending", config),
-      api.get("/payroll", config),
-      api.get("/attendance/all-attendance", config),
-      api.get("/leaves", config),
-    ]);
+    const summary = response.data?.summary;
+    if (
+      response.data?.success !== true ||
+      !summary ||
+      !Array.isArray(summary.attendanceRecords)
+    ) {
+      throw new Error(
+        response.data?.message || "The server returned an unexpected dashboard response.",
+      );
+    }
 
-    const employees = employeeResponse.data.data || employeeResponse.data.employees || [];
-    const activeCount = employees.filter(
-      (employee) => employee.employmentInfo?.employmentStatus === "ACTIVE",
-    ).length;
-    const pendingEmployeeCount =
-      pendingEmployeeResponse.data.count ??
-      pendingEmployeeResponse.data.employees?.length ??
-      0;
-
-    const payrolls = payrollResponse.data.payrolls || [];
-    const currentDate = new Date();
-    const currentMonth = currentDate.getMonth() + 1;
-    const currentYear = currentDate.getFullYear();
-    const monthlyPayroll = payrolls
-      .filter(
-        (item) =>
-          Number(item.month) === currentMonth &&
-          Number(item.year) === currentYear &&
-          item.status !== "CANCELLED",
-      )
-      .reduce((total, item) => total + Number(item.netSalary || 0), 0);
-    const payrollPending = payrolls.filter(
-      (item) => item.status === "PENDING_APPROVAL",
-    ).length;
-
-    const attendanceCount = attendanceResponse.data.count ?? 0;
-    const leaves = leaveResponse.data.leaves || [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const leaveCount = leaves.filter((item) => {
-      if (item.status !== "APPROVED") return false;
-
-      const startDate = new Date(item.startDate);
-      const endDate = new Date(item.endDate);
-      startDate.setHours(0, 0, 0, 0);
-      endDate.setHours(0, 0, 0, 0);
-
-      return today >= startDate && today <= endDate;
-    }).length;
-    const pendingLeave = leaves.filter(
-      (item) => item.status === "PENDING",
-    ).length;
-
-    return {
-      totalEmployees:
-        employeeResponse.data.pagination?.totalEmployees ??
-        employeeResponse.data.totalEmployees ??
-        employees.length,
-      activeEmployee: activeCount,
-      pendingEmployee: pendingEmployeeCount,
-      monthlyPayroll,
-      attendanceEmployee: attendanceCount,
-      leaveEmployee: leaveCount,
-      pendingLeave,
-      payrollPending,
-    };
+    return summary;
   }, [accessToken]);
 
-  const refreshDashboardData = () => {
-    setLoading(true);
-    setError("");
-    requestDashboardData()
-      .then((data) => {
-        if (data) setShow(data);
+  const applyDashboardData = useCallback((data) => {
+    const { attendanceRecords: records, ...stats } = data;
+    setShow(stats);
+    setAttendanceRecords(records);
+  }, []);
+
+  const refreshDashboardData = useCallback(
+    async (refreshStats = true) => {
+      if (refreshStats) {
+        setLoading(true);
         setError("");
-      })
-      .catch((error) => {
-        console.error("Dashboard error:", error);
-        setError(
-          error.response?.data?.message ||
-            "Unable to load dashboard information. Please try again.",
-        );
-      })
-      .finally(() => setLoading(false));
-  };
+      }
+      setAttendanceLoading(true);
+      setAttendanceError("");
+
+      try {
+        const data = await requestDashboardData();
+        if (data) applyDashboardData(data);
+      } catch (dashboardError) {
+        console.error("Dashboard error:", dashboardError);
+        const message =
+          dashboardError.response?.data?.message ||
+          dashboardError.message ||
+          "Unable to load dashboard information. Please try again.";
+        if (refreshStats) setError(message);
+        setAttendanceError(message);
+      } finally {
+        if (refreshStats) setLoading(false);
+        setAttendanceLoading(false);
+      }
+    },
+    [applyDashboardData, requestDashboardData],
+  );
 
   // --------------------------------
   // INITIAL FETCH
@@ -145,25 +106,31 @@ const AdminDashboard = () => {
     requestDashboardData()
       .then((data) => {
         if (!active || !data) return;
-        setShow(data);
+        applyDashboardData(data);
         setError("");
+        setAttendanceError("");
       })
       .catch((error) => {
         if (!active) return;
         console.error("Dashboard error:", error);
-        setError(
+        const message =
           error.response?.data?.message ||
-            "Unable to load dashboard information. Please try again.",
-        );
+          error.message ||
+          "Unable to load dashboard information. Please try again.";
+        setError(message);
+        setAttendanceError(message);
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          setAttendanceLoading(false);
+        }
       });
 
     return () => {
       active = false;
     };
-  }, [accessToken, requestDashboardData]);
+  }, [accessToken, applyDashboardData, requestDashboardData]);
 
   // --------------------------------
   // CURRENT DATE
@@ -183,7 +150,7 @@ const AdminDashboard = () => {
         actions={
           <PageHeaderAction
             icon={RefreshCw}
-            onClick={refreshDashboardData}
+            onClick={() => refreshDashboardData(true)}
             loading={loading}
           >
             {loading ? "Refreshing..." : "Refresh Dashboard"}
@@ -206,7 +173,7 @@ const AdminDashboard = () => {
           </div>
 
           <button
-            onClick={refreshDashboardData}
+            onClick={() => refreshDashboardData(true)}
             className="text-sm font-semibold text-red-700 hover:underline"
           >
             Retry
@@ -256,11 +223,22 @@ const AdminDashboard = () => {
 
         <div className="grid min-w-0 grid-cols-1 items-stretch gap-5 xl:grid-cols-2">
           <div className="min-w-0">
-            <AttendanceOverviewCard />
+            <AttendanceOverviewCard
+              attendanceRecords={attendanceRecords}
+              loading={attendanceLoading}
+              error={attendanceError}
+              onRefresh={() => refreshDashboardData(false)}
+            />
           </div>
 
           <div className="min-w-0">
-            <ClockInOut activeEmployeeCount={show.activeEmployee} />
+            <ClockInOut
+              activeEmployeeCount={show.activeEmployee}
+              attendanceRecords={attendanceRecords}
+              loading={attendanceLoading}
+              error={attendanceError}
+              onRefresh={() => refreshDashboardData(false)}
+            />
           </div>
         </div>
       </div>

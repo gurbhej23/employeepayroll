@@ -17,6 +17,8 @@ const {
 } = require("../utils/attendancePolicy");
 
 const VALID_STATUSES = ["PRESENT", "LATE", "ABSENT", "HALF_DAY", "ON_LEAVE", "HOLIDAY"];
+const ATTENDANCE_LIST_PROJECTION =
+    "_id employeeId attendanceDate checkIn checkOut workingMinutes workingHours overtimeMinutes overtimeHours isLate status lateMinutes earlyLeaveMinutes attendanceSource finalizedAt remarks markedBy approvalStatus correctionHistory createdAt updatedAt";
 
 const validDateKey = (value) => {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -51,7 +53,7 @@ const getDayMetrics = (checkIn, checkOut, policy) => {
 const populateAttendance = (query) => query
     .populate({
         path: "employeeId",
-        select: "profileImage personalInfo employmentInfo",
+        select: "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation",
         populate: { path: "employmentInfo.departmentId", select: "departmentName code" }
     })
     .populate({
@@ -59,7 +61,7 @@ const populateAttendance = (query) => query
         select: "fullName email employeeId",
         populate: {
             path: "employeeId",
-            select: "profileImage personalInfo employmentInfo"
+            select: "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
         }
     })
     .populate("correctionHistory.changedBy", "fullName email")
@@ -236,8 +238,16 @@ const getMyAttendance = async (req, res) => {
         }
         const filter = { employeeId: user.employeeId, isDeleted: { $ne: true } };
         const { page, limit, skip } = getPagination(req.query);
+        const attendanceQuery = Attendance.find(filter)
+            .sort({ attendanceDate: -1 })
+            .skip(skip)
+            .limit(limit);
+        if (req.query.view === "list") {
+            attendanceQuery.select("_id attendanceDate checkIn checkOut workingMinutes workingHours overtimeMinutes overtimeHours earlyLeaveMinutes status isLate lateMinutes attendanceSource remarks createdAt updatedAt");
+        }
+
         const [attendance, totalItems] = await Promise.all([
-            Attendance.find(filter).sort({ attendanceDate: -1 }).skip(skip).limit(limit),
+            attendanceQuery,
             Attendance.countDocuments(filter)
         ]);
         return res.status(200).json({
@@ -255,8 +265,13 @@ const getAllAttendance = async (req, res) => {
     try {
         const filter = await buildAttendanceFilter(req.query);
         const { page, limit, skip } = getPagination(req.query);
+        const attendanceQuery = populateAttendance(Attendance.find(filter));
+        if (req.query.view === "list") {
+            attendanceQuery.select(ATTENDANCE_LIST_PROJECTION);
+        }
+
         const [attendance, totalItems] = await Promise.all([
-            populateAttendance(Attendance.find(filter)).skip(skip).limit(limit),
+            attendanceQuery.skip(skip).limit(limit),
             Attendance.countDocuments(filter)
         ]);
         return res.status(200).json({

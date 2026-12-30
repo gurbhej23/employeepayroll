@@ -6,6 +6,13 @@ const Role = require("../models/Role");
 const User = require("../models/User");
 const { sendEmail } = require("../config/mailer");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
+
+const EMPLOYEE_DIRECTORY_PROJECTION =
+    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentStatus profileImage";
+const EMPLOYEE_LIST_PROJECTION =
+    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus";
+const EMPLOYEE_APPROVAL_PROJECTION =
+    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus approvalRemarks createdAt";
 // ==================================
 // CREATE EMPLOYEE
 // ==================================
@@ -232,11 +239,12 @@ const getAllEmployees = async (req, res) => {
         }
 
         // 8. Fetch employees and total count
+        const projection = req.query.view === "directory"
+            ? EMPLOYEE_DIRECTORY_PROJECTION
+            : EMPLOYEE_LIST_PROJECTION;
         const [employees, totalEmployees] = await Promise.all([
             Employee.find(filter)
-                .select(
-                    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus"
-                )
+                .select(projection)
                 .populate(
                     "employmentInfo.departmentId",
                     "departmentName code"
@@ -512,7 +520,13 @@ const getDeletedEmployees = async (req, res) => {
             isDeleted: true
         };
 
-        const employees = await Employee.find(filter)
+        const projection = req.query.view === "directory"
+            ? EMPLOYEE_DIRECTORY_PROJECTION
+            : null;
+        let employeeQuery = Employee.find(filter);
+        if (projection) employeeQuery = employeeQuery.select(projection);
+
+        const employees = await employeeQuery
             .populate("employmentInfo.departmentId", "departmentName code")
             .skip(skip)
             .limit(limit);
@@ -669,12 +683,28 @@ const getPendingEmployees = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+
+        if (req.query.countOnly === "true") {
+            const totalItems = await Employee.countDocuments(filter);
+
+            return res.status(200).json({
+                success: true,
+                count: totalItems,
+                pagination: getPaginationMeta(page, limit, totalItems)
+            });
+        }
+
+        const employeeQuery = Employee.find(filter)
+            .populate("employmentInfo.departmentId", "departmentName code")
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+        if (req.query.view === "approval") {
+            employeeQuery.select(EMPLOYEE_APPROVAL_PROJECTION);
+        }
+
         const [employees, totalItems] = await Promise.all([
-            Employee.find(filter)
-                .populate("employmentInfo.departmentId", "departmentName code")
-                .sort({ createdAt: -1 })
-                .skip(skip)
-                .limit(limit),
+            employeeQuery,
             Employee.countDocuments(filter)
         ]);
 

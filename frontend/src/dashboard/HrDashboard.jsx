@@ -29,28 +29,28 @@ import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import { StatCard as SharedStatCard } from "../components/ui";
 import EmployeeAvatar from "../components/EmployeeAvatar";
 
-const PAGE_SIZE = 100;
-
 const initialDashboardData = {
-  employeeSummary: { totalEmployees: 0, employees: [] },
-  pendingEmployees: [],
+  totalEmployees: 0,
+  activeEmployees: 0,
+  inactiveEmployees: 0,
+  pendingEmployees: 0,
+  presentToday: 0,
+  absentToday: 0,
+  pendingLeaves: 0,
+  monthlyPayroll: 0,
   attendance: [],
   leaves: [],
   payrolls: [],
   holidays: [],
 };
 
-const dashboardSections = [
-  { key: "employees", responseKey: "employees", label: "employees" },
-  {
-    key: "pendingEmployees",
-    responseKey: "employees",
-    label: "pending approvals",
-  },
-  { key: "attendance", responseKey: "attendance", label: "attendance" },
-  { key: "leaves", responseKey: "leaves", label: "leave requests" },
-  { key: "payrolls", responseKey: "payrolls", label: "payroll" },
-  { key: "holidays", responseKey: "holidays", label: "holidays" },
+const dashboardSectionKeys = [
+  "employees",
+  "pendingEmployees",
+  "attendance",
+  "leaves",
+  "payrolls",
+  "holidays",
 ];
 
 const getIndiaDateKey = (value, timezone = "Asia/Kolkata") => {
@@ -101,30 +101,6 @@ const getEmployeeName = (employee) => {
     .join(" ");
 
   return name || personalInfo?.workEmail || "Employee";
-};
-
-const fetchApprovedEmployees = async (config) => {
-  const firstResponse = await api.get(
-    `/employees?page=1&limit=${PAGE_SIZE}`,
-    config,
-  );
-  const firstPage = firstResponse.data;
-  const firstPagination = firstPage.pagination || firstPage;
-  const totalPages = Math.max(1, Number(firstPagination.totalPages) || 1);
-
-  const remainingPages = await Promise.all(
-    Array.from({ length: totalPages - 1 }, (_, index) =>
-      api.get(`/employees?page=${index + 2}&limit=${PAGE_SIZE}`, config),
-    ),
-  );
-
-  return {
-    totalEmployees: Number(firstPagination.totalEmployees ?? firstPagination.totalItems) || 0,
-    employees: [
-      ...(firstPage.employees || firstPage.data || []),
-      ...remainingPages.flatMap((response) => response.data.employees || response.data.data || []),
-    ],
-  };
 };
 
 const withoutBackground = (className = "") =>
@@ -240,7 +216,14 @@ const HrDashboard = () => {
     async ({ silent = false } = {}) => {
       if (!accessToken) {
         setLoading(false);
-        setSectionErrors({ dashboard: "Please log in to view HR data." });
+        setSectionErrors(
+          Object.fromEntries(
+            dashboardSectionKeys.map((key) => [
+              key,
+              "Please log in to view HR data.",
+            ]),
+          ),
+        );
         return;
       }
 
@@ -251,50 +234,39 @@ const HrDashboard = () => {
         headers: { Authorization: `Bearer ${accessToken}` },
       };
 
-      const results = await Promise.allSettled([
-        fetchApprovedEmployees(config),
-        api.get("/employees/pending", config),
-        api.get("/attendance/all-attendance", config),
-        api.get("/leaves", config),
-        api.get("/payroll", config),
-        api.get("/holidays", config),
-      ]);
+      try {
+        const response = await api.get("/dashboard/hr-summary", config);
+        const payload = response.data;
+        const summary = payload?.summary;
 
-      const nextData = {};
-      const nextErrors = {};
-
-      results.forEach((result, index) => {
-        const section = dashboardSections[index];
-
-        if (result.status === "rejected") {
-          nextErrors[section.key] =
-            result.reason?.response?.data?.message ||
-            result.reason?.message ||
-            "Could not load this section.";
-          return;
+        if (
+          payload?.success !== true ||
+          !summary ||
+          !Array.isArray(summary.attendance) ||
+          !Array.isArray(summary.leaves) ||
+          !Array.isArray(summary.payrolls) ||
+          !Array.isArray(summary.holidays)
+        ) {
+          throw new Error(
+            payload?.message || "The server returned an unexpected response.",
+          );
         }
 
-        if (index === 0) {
-          nextData.employeeSummary = result.value;
-          return;
-        }
-
-        const payload = result.value.data;
-        const sectionValue = payload?.[section.responseKey];
-
-        if (payload?.success === false || !Array.isArray(sectionValue)) {
-          nextErrors[section.key] =
-            payload?.message || "The server returned an unexpected response.";
-          return;
-        }
-
-        nextData[section.key] = sectionValue;
-      });
-
-      setDashboardData((previous) => ({ ...previous, ...nextData }));
-      setSectionErrors(nextErrors);
-      setLoading(false);
-      setRefreshing(false);
+        setDashboardData({ ...initialDashboardData, ...summary });
+        setTimezone(summary.timezone || "Asia/Kolkata");
+        setSectionErrors({});
+      } catch (requestError) {
+        const message =
+          requestError.response?.data?.message ||
+          requestError.message ||
+          "Could not load this dashboard.";
+        setSectionErrors(
+          Object.fromEntries(dashboardSectionKeys.map((key) => [key, message])),
+        );
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
     },
     [accessToken],
   );
@@ -310,58 +282,20 @@ const HrDashboard = () => {
     };
   }, [fetchDashboardData]);
 
-  useEffect(() => {
-    if (!accessToken) return;
-    api
-      .get("/attendance/policy", {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      })
-      .then((response) => {
-        if (response.data.policy?.timezone) {
-          setTimezone(response.data.policy.timezone);
-        }
-      })
-      .catch(() => {});
-  }, [accessToken]);
-
   const today = getIndiaDateKey(new Date(), timezone);
-  const currentMonth = today.slice(0, 7);
 
   const stats = useMemo(() => {
-    const employees = dashboardData.employeeSummary.employees;
-    const todayAttendance = dashboardData.attendance.filter(
-      (record) => getStoredDateKey(record.attendanceDate) === today,
-    );
-    const monthlyPayroll = dashboardData.payrolls
-      .filter(
-        (payroll) =>
-          Number(payroll.month) === Number(currentMonth.slice(5, 7)) &&
-          Number(payroll.year) === Number(currentMonth.slice(0, 4)) &&
-          payroll.status !== "CANCELLED",
-      )
-      .reduce((total, payroll) => total + Number(payroll.netSalary || 0), 0);
-
     return {
-      totalEmployees: dashboardData.employeeSummary.totalEmployees,
-      activeEmployees: employees.filter(
-        (employee) => employee.employmentInfo?.employmentStatus === "ACTIVE",
-      ).length,
-      inactiveEmployees: employees.filter(
-        (employee) => employee.employmentInfo?.employmentStatus === "INACTIVE",
-      ).length,
-      pendingEmployees: dashboardData.pendingEmployees.length,
-      presentToday: todayAttendance.filter((record) =>
-        ["PRESENT", "LATE", "HALF_DAY"].includes(record.status),
-      ).length,
-      absentToday: todayAttendance.filter(
-        (record) => record.status === "ABSENT",
-      ).length,
-      pendingLeaves: dashboardData.leaves.filter(
-        (leave) => leave.status === "PENDING",
-      ).length,
-      monthlyPayroll,
+      totalEmployees: dashboardData.totalEmployees,
+      activeEmployees: dashboardData.activeEmployees,
+      inactiveEmployees: dashboardData.inactiveEmployees,
+      pendingEmployees: dashboardData.pendingEmployees,
+      presentToday: dashboardData.presentToday,
+      absentToday: dashboardData.absentToday,
+      pendingLeaves: dashboardData.pendingLeaves,
+      monthlyPayroll: dashboardData.monthlyPayroll,
     };
-  }, [dashboardData, today, currentMonth, timezone]);
+  }, [dashboardData]);
 
   const activities = useMemo(
     () => getActivityRows(dashboardData),
@@ -374,7 +308,7 @@ const HrDashboard = () => {
         .filter((holiday) => getStoredDateKey(holiday.date) >= today)
         .sort((left, right) => new Date(left.date) - new Date(right.date))
         .slice(0, 4),
-    [dashboardData.holidays, today, timezone],
+    [dashboardData.holidays, today],
   );
 
   const statValue = (sectionKey, value, currency = false) => {

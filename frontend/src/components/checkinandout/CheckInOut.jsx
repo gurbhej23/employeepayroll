@@ -1,8 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom"; 
 
-import api from "../../services/api";
-import { useAuth } from "../../context/AuthContext";
 import EmployeeAvatar from "../EmployeeAvatar";
 import {
   Clock3,
@@ -25,14 +22,6 @@ const STATUS_CONFIG = [
   { name: "Holiday", status: "HOLIDAY", color: "#8b5cf6" },
 ];
 
-const getTodayDate = () =>
-  new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Kolkata",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-
 const isLateAttendance = (record) =>
   Boolean(
     record?.isLate ||
@@ -40,86 +29,14 @@ const isLateAttendance = (record) =>
       Number(record?.lateMinutes || 0) > 0,
   );
 
-const requestAttendanceRecords = async (accessToken) => {
-  const response = await api.get("/attendance/all-attendance", {
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-    },
-  });
-
-  return response.data.attendance || [];
-};
-
-export function ClockInOut({ activeEmployeeCount = 0 }) {
-  const { accessToken } = useAuth();
-
-  const [attendance, setAttendance] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const fetchTodayAttendance = useCallback(async () => {
-    if (!accessToken) return;
-
-    try {
-      const today = getTodayDate();
-
-      const records = await requestAttendanceRecords(accessToken);
-      const todayRecords = records.filter(
-        (record) =>
-          record.checkIn &&
-          new Date(record.attendanceDate).toISOString().slice(0, 10) === today,
-      );
-
-      setAttendance(todayRecords);
-      setError("");
-    } catch (err) {
-      console.error("Error fetching attendance:", err);
-      setError(
-        err.response?.data?.message || "Could not load today's attendance.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  const refreshTodayAttendance = () => {
-    setLoading(true);
-    setError("");
-    return fetchTodayAttendance();
-  };
-
-  useEffect(() => {
-    if (!accessToken) return;
-
-    let active = true;
-    const today = getTodayDate();
-
-    requestAttendanceRecords(accessToken)
-      .then((records) => {
-        if (!active) return;
-        const todayRecords = records.filter(
-          (record) =>
-            record.checkIn &&
-            new Date(record.attendanceDate).toISOString().slice(0, 10) === today,
-        );
-        setAttendance(todayRecords);
-        setError("");
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.error("Error fetching attendance:", err);
-        setError(
-          err.response?.data?.message || "Could not load today's attendance.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken]);
+export function ClockInOut({
+  activeEmployeeCount = 0,
+  attendanceRecords = [],
+  loading = false,
+  error = "",
+  onRefresh,
+}) {
+  const attendance = attendanceRecords.filter((record) => record.checkIn);
 
   // Format time
   const formatTime = (date) => {
@@ -184,7 +101,7 @@ export function ClockInOut({ activeEmployeeCount = 0 }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={refreshTodayAttendance}
+            onClick={onRefresh}
             disabled={loading}
             aria-label="Show today's employee attendance"
             className="hidden items-center gap-1 rounded-lg bg-gray-50 px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-100 hover:text-blue-600 disabled:opacity-50 sm:flex"
@@ -195,7 +112,7 @@ export function ClockInOut({ activeEmployeeCount = 0 }) {
 
           <button
             type="button"
-            onClick={refreshTodayAttendance}
+            onClick={onRefresh}
             disabled={loading}
             aria-label="Refresh today's employee attendance"
             title="Refresh attendance"
@@ -225,7 +142,7 @@ export function ClockInOut({ activeEmployeeCount = 0 }) {
 
             <button
               type="button"
-              onClick={refreshTodayAttendance}
+              onClick={onRefresh}
               className="mt-2 text-sm font-semibold text-blue-600"
             >
               Try Again
@@ -391,83 +308,14 @@ export function ClockInOut({ activeEmployeeCount = 0 }) {
   );
 }
 
-export function AttendanceOverviewCard({ periodLabel = "Today" }) {
-  const { accessToken } = useAuth();
-
-  const [attendance, setAttendance] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  // Get today's date in India
-  // Fetch attendance data
-  const fetchAttendance = useCallback(async () => {
-    if (!accessToken) return;
-
-    try {
-      const today = getTodayDate();
-
-      const records = await requestAttendanceRecords(accessToken);
-      const todayRecords = records.filter((record) => {
-        const recordDate = new Date(record.attendanceDate)
-          .toISOString()
-          .slice(0, 10);
-
-        return recordDate === today;
-      });
-
-      setAttendance(todayRecords);
-      setError("");
-    } catch (err) {
-      console.error("Attendance overview error:", err);
-
-      setError(
-        err.response?.data?.message || "Could not load attendance overview.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [accessToken]);
-
-  const refreshAttendance = () => {
-    setLoading(true);
-    setError("");
-    return fetchAttendance();
-  };
-
-  useEffect(() => {
-    if (!accessToken) return;
-
-    let active = true;
-    const today = getTodayDate();
-
-    requestAttendanceRecords(accessToken)
-      .then((records) => {
-        if (!active) return;
-        const todayRecords = records.filter((record) => {
-          const recordDate = new Date(record.attendanceDate)
-            .toISOString()
-            .slice(0, 10);
-
-          return recordDate === today;
-        });
-        setAttendance(todayRecords);
-        setError("");
-      })
-      .catch((err) => {
-        if (!active) return;
-        console.error("Attendance overview error:", err);
-        setError(
-          err.response?.data?.message || "Could not load attendance overview.",
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken]);
+export function AttendanceOverviewCard({
+  periodLabel = "Today",
+  attendanceRecords = [],
+  loading = false,
+  error = "",
+  onRefresh,
+}) {
+  const attendance = attendanceRecords;
 
   // Calculate status counts
   const statusData = STATUS_CONFIG.map((item) => {
@@ -519,7 +367,7 @@ export function AttendanceOverviewCard({ periodLabel = "Today" }) {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={refreshAttendance}
+            onClick={onRefresh}
             disabled={loading}
             aria-label={`Show attendance for ${periodLabel}`}
             className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-600 disabled:opacity-50"
@@ -530,7 +378,7 @@ export function AttendanceOverviewCard({ periodLabel = "Today" }) {
 
           <button
             type="button"
-            onClick={refreshAttendance}
+            onClick={onRefresh}
             disabled={loading}
             aria-label="Refresh attendance overview"
             title="Refresh attendance"
@@ -555,7 +403,7 @@ export function AttendanceOverviewCard({ periodLabel = "Today" }) {
           <p className="text-sm text-red-600">{error}</p>
 
           <button
-            onClick={refreshAttendance}
+            onClick={onRefresh}
             className="mt-3 text-sm font-semibold text-blue-600 hover:underline"
           >
             Try Again

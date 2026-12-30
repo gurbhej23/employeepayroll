@@ -98,11 +98,14 @@ const EmployeeApproval = () => {
     try {
       setLoading(true);
 
-      const response = await api.get(`/employees/pending?page=${page}&limit=10`, {
+      const response = await api.get(
+        `/employees/pending?page=${page}&limit=10&view=approval`,
+        {
         headers: {
           Authorization: `Bearer ${accessToken}`,
         },
-      });
+        },
+      );
 
       setEmployees(response.data.employees || []);
       setPagination(response.data.pagination || {
@@ -126,11 +129,14 @@ const EmployeeApproval = () => {
 
     const loadEmployees = async () => {
       try {
-        const response = await api.get("/employees/pending?page=1&limit=10", {
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
+        const response = await api.get(
+          "/employees/pending?page=1&limit=10&view=approval",
+          {
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
           },
-        });
+        );
 
         if (!ignore) {
           setEmployees(response.data.employees || []);

@@ -26,7 +26,7 @@ const requestLeaves = async (accessToken, page = 1) => {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-    params: { page, limit: 10 },
+    params: { page, limit: 10, view: "list" },
   });
 
   return response.data;

@@ -61,9 +61,21 @@ const getAllHolidays = async (req, res) => {
             isActive: true
         };
         const { page, limit, skip } = getPagination(req.query);
+        const holidayQuery = Holiday.find(filter);
+        if (req.query.view === "stats") {
+            holidayQuery.select("-_id date type");
+        } else if (req.query.view === "calendar") {
+            holidayQuery.select("_id name date type description");
+        } else if (req.query.view === "list") {
+            holidayQuery
+                .select("_id name date type description createdBy")
+                .populate("createdBy", "fullName email");
+        } else {
+            holidayQuery.populate("createdBy", "fullName email");
+        }
+
         const [holidays, totalItems] = await Promise.all([
-            Holiday.find(filter)
-                .populate("createdBy", "fullName email")
+            holidayQuery
                 .sort({ date: 1 })
                 .skip(skip)
                 .limit(limit),

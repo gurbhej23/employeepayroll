@@ -55,17 +55,29 @@ const getEmployeeReport = async (req, res) => {
             filter["employmentInfo.employmentStatus"] = status.toUpperCase();
         }
 
+        const summaryOnly = req.query.view === "summary";
         const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
         const { page, limit, skip } = getPagination(req.query);
-        let employeeQuery = Employee.find(filter)
-            .populate("employmentInfo.departmentId")
-            .populate("employmentInfo.reportingManagerId")
-            .sort({ createdAt: -1 });
-        if (paginationRequested) employeeQuery = employeeQuery.skip(skip).limit(limit);
-        const [employees, totalRecords] = await Promise.all([
-            employeeQuery,
-            Employee.countDocuments(filter)
-        ]);
+        let employees = [];
+        let totalRecords;
+
+        if (summaryOnly) {
+            totalRecords = await Employee.countDocuments(filter);
+        } else {
+            let employeeQuery = Employee.find(filter)
+                .select("_id profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate employmentInfo.reportingManagerId")
+                .populate("employmentInfo.departmentId", "departmentName code")
+                .populate(
+                    "employmentInfo.reportingManagerId",
+                    "personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
+                )
+                .sort({ createdAt: -1 });
+            if (paginationRequested) employeeQuery = employeeQuery.skip(skip).limit(limit);
+            [employees, totalRecords] = await Promise.all([
+                employeeQuery,
+                Employee.countDocuments(filter)
+            ]);
+        }
 
         const summary = await Employee.aggregate([
             {
@@ -136,43 +148,63 @@ const getAttendanceReport = async (req, res) => {
             }
         }
 
+        const summaryOnly = req.query.view === "summary";
         const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
         const { page, limit, skip } = getPagination(req.query);
-        let attendanceQuery = Attendance.find(filter)
-            .populate({
-                path: "employeeId",
-                select: "profileImage personalInfo employmentInfo"
-            })
-            .sort({ attendanceDate: -1 });
-        if (paginationRequested) attendanceQuery = attendanceQuery.skip(skip).limit(limit);
-        const [attendance, totalRecords] = await Promise.all([
-            attendanceQuery,
-            Attendance.countDocuments(filter)
-        ]);
-        const summaryRecords = paginationRequested
-            ? await Attendance.find(filter).select("status isLate workingHours overtimeHours").lean()
-            : attendance;
+        let attendance = [];
+        let totalRecords;
 
-        const statusCounts = {
-            PRESENT: 0,
-            ABSENT: 0,
-            HALF_DAY: 0,
-            LATE: 0,
-            ON_LEAVE: 0,
-            HOLIDAY: 0
-        };
+        if (summaryOnly) {
+            totalRecords = await Attendance.countDocuments(filter);
+        } else {
+            let attendanceQuery = Attendance.find(filter)
+                .select("_id employeeId attendanceDate checkIn checkOut status isLate lateMinutes workingHours overtimeHours")
+                .populate({
+                    path: "employeeId",
+                    select: "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode employmentInfo.departmentId"
+                })
+                .sort({ attendanceDate: -1 });
+            if (paginationRequested) attendanceQuery = attendanceQuery.skip(skip).limit(limit);
+            [attendance, totalRecords] = await Promise.all([
+                attendanceQuery,
+                Attendance.countDocuments(filter)
+            ]);
+        }
 
-        let totalWorkingHours = 0;
-        let totalOvertimeHours = 0;
-
-        summaryRecords.forEach(record => {
-            if (record.status !== "LATE" && statusCounts[record.status] !== undefined) {
-                statusCounts[record.status] += 1;
+        const [attendanceSummary] = await Attendance.aggregate([
+            { $match: filter },
+            {
+                $group: {
+                    _id: null,
+                    PRESENT: { $sum: { $cond: [{ $eq: ["$status", "PRESENT"] }, 1, 0] } },
+                    ABSENT: { $sum: { $cond: [{ $eq: ["$status", "ABSENT"] }, 1, 0] } },
+                    HALF_DAY: { $sum: { $cond: [{ $eq: ["$status", "HALF_DAY"] }, 1, 0] } },
+                    LATE: {
+                        $sum: {
+                            $cond: [
+                                { $or: [{ $eq: ["$isLate", true] }, { $eq: ["$status", "LATE"] }] },
+                                1,
+                                0
+                            ]
+                        }
+                    },
+                    ON_LEAVE: { $sum: { $cond: [{ $eq: ["$status", "ON_LEAVE"] }, 1, 0] } },
+                    HOLIDAY: { $sum: { $cond: [{ $eq: ["$status", "HOLIDAY"] }, 1, 0] } },
+                    totalWorkingHours: { $sum: { $ifNull: ["$workingHours", 0] } },
+                    totalOvertimeHours: { $sum: { $ifNull: ["$overtimeHours", 0] } }
+                }
             }
-            if (record.isLate || record.status === "LATE") statusCounts.LATE += 1;
-            totalWorkingHours += Number(record.workingHours || 0);
-            totalOvertimeHours += Number(record.overtimeHours || 0);
-        });
+        ]);
+        const statusCounts = {
+            PRESENT: attendanceSummary?.PRESENT || 0,
+            ABSENT: attendanceSummary?.ABSENT || 0,
+            HALF_DAY: attendanceSummary?.HALF_DAY || 0,
+            LATE: attendanceSummary?.LATE || 0,
+            ON_LEAVE: attendanceSummary?.ON_LEAVE || 0,
+            HOLIDAY: attendanceSummary?.HOLIDAY || 0
+        };
+        const totalWorkingHours = attendanceSummary?.totalWorkingHours || 0;
+        const totalOvertimeHours = attendanceSummary?.totalOvertimeHours || 0;
 
         res.status(200).json({
             success: true,
@@ -218,20 +250,28 @@ const getLeaveReport = async (req, res) => {
             filter.leaveType = leaveType.toUpperCase();
         }
 
+        const summaryOnly = req.query.view === "summary";
         const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
         const { page, limit, skip } = getPagination(req.query);
-        let leaveQuery = Leave.find(filter)
-            .populate({
-                path: "employeeId",
-                select: "profileImage personalInfo employmentInfo"
-            })
-            .populate("approvedBy", "fullName email")
-            .sort({ startDate: -1 });
-        if (paginationRequested) leaveQuery = leaveQuery.skip(skip).limit(limit);
-        const [leaves, totalRecords] = await Promise.all([
-            leaveQuery,
-            Leave.countDocuments(filter)
-        ]);
+        let leaves = [];
+        let totalRecords;
+
+        if (summaryOnly) {
+            totalRecords = await Leave.countDocuments(filter);
+        } else {
+            let leaveQuery = Leave.find(filter)
+                .select("_id employeeId leaveType startDate endDate totalDays reason status rejectionReason createdAt updatedAt")
+                .populate({
+                    path: "employeeId",
+                    select: "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
+                })
+                .sort({ startDate: -1 });
+            if (paginationRequested) leaveQuery = leaveQuery.skip(skip).limit(limit);
+            [leaves, totalRecords] = await Promise.all([
+                leaveQuery,
+                Leave.countDocuments(filter)
+            ]);
+        }
 
         const summary = await Leave.aggregate([
             { $match: filter },
@@ -323,19 +363,33 @@ const getPayrollReport = async (req, res) => {
             filter.status = status.toUpperCase();
         }
 
+        const summaryOnly = req.query.view === "summary";
         const paginationRequested = req.query.page !== undefined || req.query.limit !== undefined;
         const { page, limit, skip } = getPagination(req.query);
-        let payrollQuery = Payroll.find(filter)
-            .populate({
-                path: "employeeId",
-                select: "profileImage personalInfo employmentInfo"
-            })
-            .populate("salaryStructureId")
-            .populate("generatedBy", "fullName email")
-            .populate("approvedBy", "fullName email")
-            .sort({ year: -1, month: -1 });
-        if (paginationRequested) payrollQuery = payrollQuery.skip(skip).limit(limit);
-        const [payrolls, totalRecords] = await Promise.all([
+        let payrolls = [];
+        let totalRecords;
+        let payrollQuery;
+
+        if (summaryOnly) {
+            payrollQuery = Payroll.find(filter)
+                .select("_id employeeId grossSalary netSalary")
+                .populate({
+                    path: "employeeId",
+                    select: "personalInfo.firstName personalInfo.middleName personalInfo.lastName"
+                })
+                .sort({ year: -1, month: -1 });
+        } else {
+            payrollQuery = Payroll.find(filter)
+                .select("_id employeeId month year basicSalary grossSalary totalDeductions netSalary status createdAt")
+                .populate({
+                    path: "employeeId",
+                    select: "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
+                })
+                .sort({ year: -1, month: -1 });
+            if (paginationRequested) payrollQuery = payrollQuery.skip(skip).limit(limit);
+        }
+
+        [payrolls, totalRecords] = await Promise.all([
             payrollQuery,
             Payroll.countDocuments(filter)
         ]);
@@ -405,7 +459,9 @@ const getDepartmentReport = async (req, res) => {
         const employees = await Employee.find({
             isDeleted: false,
             approvalStatus: "APPROVED"
-        }).populate("employmentInfo.departmentId");
+        })
+            .select("employmentInfo.departmentId employmentInfo.employmentStatus")
+            .populate("employmentInfo.departmentId", "departmentName name code");
 
         const departmentMap = {};
 

@@ -247,57 +247,76 @@ const Reports = () => {
         attendanceParams.endDate = endDate;
         leaveParams.endDate = endDate;
       }
-      if (activeTab === "attendance" && attendanceStatus !== "ALL") {
-        attendanceParams.status = attendanceStatus;
-      }
-      if (activeTab === "leaves" && leaveStatus !== "ALL") {
-        leaveParams.status = leaveStatus;
+
+      let activeReport;
+      if (activeTab === "overview") {
+        const [employees, attendance, leaves, payroll, departments] =
+          await Promise.all([
+            api.get("/reports/employees", {
+              headers,
+              params: { view: "summary" },
+            }),
+            api.get("/reports/attendance", {
+              headers,
+              params: { ...attendanceParams, view: "summary" },
+            }),
+            api.get("/reports/leaves", {
+              headers,
+              params: { ...leaveParams, view: "summary" },
+            }),
+            api.get("/reports/payroll", {
+              headers,
+              params: {
+                month: selectedMonth,
+                year: selectedYear,
+                view: "summary",
+              },
+            }),
+            api.get("/reports/departments", { headers }),
+          ]);
+
+        setEmployeeData(employees.data);
+        setAttendanceData(attendance.data);
+        setLeaveData(leaves.data);
+        setPayrollData(payroll.data);
+        setDepartmentData(departments.data);
+      } else {
+        const params = {
+          ...(activeTab === "employees" && employeeStatus !== "ALL"
+            ? { status: employeeStatus }
+            : {}),
+          ...(activeTab === "attendance" ? attendanceParams : {}),
+          ...(activeTab === "attendance" && attendanceStatus !== "ALL"
+            ? { status: attendanceStatus }
+            : {}),
+          ...(activeTab === "leaves" ? leaveParams : {}),
+          ...(activeTab === "leaves" && leaveStatus !== "ALL"
+            ? { status: leaveStatus }
+            : {}),
+          ...(activeTab === "payroll"
+            ? { month: selectedMonth, year: selectedYear }
+            : {}),
+          ...(activeTab === "payroll" && payrollStatus !== "ALL"
+            ? { status: payrollStatus }
+            : {}),
+          ...pageParams,
+        };
+        const response = await api.get(`/reports/${activeTab}`, {
+          headers,
+          params,
+        });
+        activeReport = response.data;
+
+        const setters = {
+          employees: setEmployeeData,
+          attendance: setAttendanceData,
+          leaves: setLeaveData,
+          payroll: setPayrollData,
+          departments: setDepartmentData,
+        };
+        setters[activeTab](activeReport);
       }
 
-      const [employees, attendance, leaves, payroll, departments] =
-        await Promise.all([
-          api.get("/reports/employees", {
-            headers,
-            params: {
-              ...(activeTab === "employees" && employeeStatus !== "ALL" ? { status: employeeStatus } : {}),
-              ...(activeTab === "employees" ? pageParams : {}),
-            },
-          }),
-          api.get("/reports/attendance", {
-            headers,
-            params: { ...attendanceParams, ...(activeTab === "attendance" ? pageParams : {}) },
-          }),
-          api.get("/reports/leaves", {
-            headers,
-            params: { ...leaveParams, ...(activeTab === "leaves" ? pageParams : {}) },
-          }),
-          api.get("/reports/payroll", {
-            headers,
-            params: {
-              month: selectedMonth,
-              year: selectedYear,
-              ...(activeTab === "payroll" && payrollStatus !== "ALL" ? { status: payrollStatus } : {}),
-              ...(activeTab === "payroll" ? pageParams : {}),
-            },
-          }),
-          api.get("/reports/departments", {
-            headers,
-            params: activeTab === "departments" ? pageParams : undefined,
-          }),
-        ]);
-
-      setEmployeeData(employees.data);
-      setAttendanceData(attendance.data);
-      setLeaveData(leaves.data);
-      setPayrollData(payroll.data);
-      setDepartmentData(departments.data);
-      const activeReport = {
-        employees: employees.data,
-        attendance: attendance.data,
-        leaves: leaves.data,
-        payroll: payroll.data,
-        departments: departments.data,
-      }[activeTab];
       if (activeReport) {
         const totalItems = activeReport.totalRecords ?? 0;
         setPagination(activeReport.pagination || {

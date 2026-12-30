@@ -397,7 +397,7 @@ export default function Departments() {
       if (activeTab === "deleted") {
         const response = await api.get("/departments/deleted", {
           headers,
-          params: { page: deletedPage, limit: 10 },
+          params: { page: deletedPage, limit: 10, view: "list" },
         });
 
         setDeletedDepartments(response.data.departments || []);
@@ -410,6 +410,7 @@ export default function Departments() {
             status: statusFilter !== "ALL" ? statusFilter : undefined,
             page,
             limit: 10,
+            view: "list",
           },
         });
 
@@ -436,6 +437,7 @@ export default function Departments() {
         headers,
         params: {
           limit: 100,
+          view: "directory",
         },
       });
 

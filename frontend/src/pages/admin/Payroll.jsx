@@ -646,8 +646,14 @@ export default function Payroll() {
 
     try {
       const [payrollResponse, employeeResponse] = await Promise.all([
-        api.get("/payroll", { headers, params: { page, limit: 10 } }),
-        api.get("/employees", { headers, params: { page: 1, limit: 100 } }),
+        api.get("/payroll", {
+          headers,
+          params: { page, limit: 10, view: "list" },
+        }),
+        api.get("/employees", {
+          headers,
+          params: { page: 1, limit: 100, view: "directory" },
+        }),
       ]);
 
       const employeePayload = employeeResponse.data;

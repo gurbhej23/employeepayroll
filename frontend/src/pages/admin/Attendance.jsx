@@ -101,7 +101,7 @@ const requestAttendanceRecords = async (accessToken, filters = {}) => {
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-    params,
+    params: { ...params, view: "list" },
   });
 
   return response.data;
@@ -184,7 +184,7 @@ const Attendance = () => {
         page,
         limit: 10,
       }),
-      api.get("/departments?limit=100", {
+      api.get("/departments?limit=100&view=list", {
         headers: { Authorization: `Bearer ${accessToken}` },
       }).catch(() => ({ data: { departments: [] } })),
       api.get("/attendance/policy", {

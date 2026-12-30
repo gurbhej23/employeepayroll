@@ -227,7 +227,7 @@ const MyPayslips = () => {
       try {
         const response = await api.get("/payroll/my", {
           headers: { Authorization: `Bearer ${accessToken}` },
-          params: { page, limit: 10 },
+          params: { page, limit: 10, view: "list" },
         });
         if (response.data?.success !== true || !Array.isArray(response.data.payslips)) {
           throw new Error(response.data?.message || "Unexpected payslip response.");

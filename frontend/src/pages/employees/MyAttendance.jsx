@@ -104,11 +104,11 @@ const MyAttendance = () => {
     timeZone: timezone,
   });
 
-  const authConfig = {
+  const authConfig = useMemo(() => ({
     headers: {
       Authorization: `Bearer ${accessToken}`,
     },
-  };
+  }), [accessToken]);
 
   // ======================================
   // FETCH ATTENDANCE
@@ -124,10 +124,8 @@ const MyAttendance = () => {
       setError("");
 
       const response = await api.get("/attendance/my-attendance", {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-        params: { page, limit: 10 },
+        ...authConfig,
+        params: { page, limit: 10, view: "list" },
       });
 
       const policyResponse = await api
@@ -158,7 +156,7 @@ const MyAttendance = () => {
       if (!silent) setLoading(false);
       setRefreshing(false);
     }
-  }, [accessToken, page]);
+  }, [authConfig, page]);
 
   useEffect(() => {
     let active = true;

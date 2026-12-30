@@ -628,7 +628,10 @@ export default function SalaryStructure() {
     try {
       const [salaryResponse, employeeResponse] = await Promise.all([
         api.get("/salary-structures", { headers, params: { page, limit: 10 } }),
-        api.get("/employees", { headers, params: { page: 1, limit: 100 } }),
+        api.get("/employees", {
+          headers,
+          params: { page: 1, limit: 100, view: "directory" },
+        }),
       ]);
 
       const employeePayload = employeeResponse.data;

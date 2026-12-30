@@ -243,8 +243,14 @@ const Holidays = () => {
       setLoading(true);
 
       const [allResponse, pageResponse] = await Promise.all([
-        api.get("/holidays", { headers, params: { page: 1, limit: 100 } }),
-        api.get("/holidays", { headers, params: { page, limit: PAGE_SIZE } }),
+        api.get("/holidays", {
+          headers,
+          params: { page: 1, limit: 100, view: "stats" },
+        }),
+        api.get("/holidays", {
+          headers,
+          params: { page, limit: PAGE_SIZE, view: "list" },
+        }),
       ]);
 
       setHolidays(allResponse.data.holidays || []);
@@ -261,7 +267,7 @@ const Holidays = () => {
     } finally {
       setLoading(false);
     }
-  }, [headers, page]);
+  }, [headers, page, showMessage]);
 
   useEffect(() => {
     if (!accessToken) return undefined;

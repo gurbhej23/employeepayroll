@@ -20,6 +20,9 @@ const {
     getLocalSecondsOfDay
 } = require("../utils/attendancePolicy");
 
+const PAYROLL_LIST_PROJECTION =
+    "_id employeeId month year basicSalary grossSalary totalDeductions netSalary totalWorkingDays presentDays halfDays absentDays unpaidAbsenceDays paidLeaveDays unpaidLeaveDays unpaidLeaveDeduction unpaidAbsenceDeduction status paymentMethod transactionReference paidAt approvedAt createdAt updatedAt";
+
 const roundMoney = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 const buildMonthlyAttendanceSummary = ({
@@ -313,13 +316,26 @@ const getAllPayrolls = async (req, res) => {
             isDeleted: { $ne: true }
         };
         const { page, limit, skip } = getPagination(req.query);
-        const [payrolls, totalItems] = await Promise.all([
-            Payroll.find(filter)
+        const payrollQuery = Payroll.find(filter)
+            .sort({ year: -1, month: -1 })
+            .skip(skip)
+            .limit(limit);
+
+        if (req.query.view === "list") {
+            payrollQuery
+                .select(PAYROLL_LIST_PROJECTION)
+                .populate(
+                    "employeeId",
+                    "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode"
+                );
+        } else {
+            payrollQuery
                 .populate("employeeId")
-                .populate("salaryStructureId")
-                .sort({ year: -1, month: -1 })
-                .skip(skip)
-                .limit(limit),
+                .populate("salaryStructureId");
+        }
+
+        const [payrolls, totalItems] = await Promise.all([
+            payrollQuery,
             Payroll.countDocuments(filter)
         ]);
 
@@ -357,8 +373,16 @@ const getMyPayslips = async (req, res) => {
             isDeleted: { $ne: true }
         };
         const { page, limit, skip } = getPagination(req.query);
+        const payrollQuery = Payroll.find(filter)
+            .sort({ year: -1, month: -1 })
+            .skip(skip)
+            .limit(limit);
+        if (req.query.view === "list") {
+            payrollQuery.select(PAYROLL_LIST_PROJECTION);
+        }
+
         const [payrolls, totalItems] = await Promise.all([
-            Payroll.find(filter).sort({ year: -1, month: -1 }).skip(skip).limit(limit),
+            payrollQuery,
             Payroll.countDocuments(filter)
         ]);
 

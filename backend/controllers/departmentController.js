@@ -3,6 +3,9 @@ const Department = require("../models/Departments");
 const Employee = require("../models/Employee");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
+const DEPARTMENT_LIST_PROJECTION =
+    "_id departmentName code description location departmentHead status";
+
 // 1. Create Department
 const createDepartment = async (req, res) => {
     try {
@@ -90,9 +93,17 @@ const getAllDepartments = async (req, res) => {
 
         const totalDepartments = await Department.countDocuments(query);
 
-        const departments = await Department.find(query)
-            .populate("departmentHead", "profileImage personalInfo employmentInfo")
-            .populate("createdBy", "fullName email")
+        const departmentQuery = Department.find(query);
+        if (req.query.view === "list") {
+            departmentQuery.select(DEPARTMENT_LIST_PROJECTION);
+        }
+        departmentQuery
+            .populate("departmentHead", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode");
+        if (req.query.view !== "list") {
+            departmentQuery.populate("createdBy", "fullName email");
+        }
+
+        const departments = await departmentQuery
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(pageLimit);
@@ -125,7 +136,7 @@ const getDepartmentById = async (req, res) => {
             _id: req.params.id,
             isDeleted: false
         })
-            .populate("departmentHead", "profileImage personalInfo employmentInfo")
+            .populate("departmentHead", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
             .populate("createdBy", "fullName email")
             .populate("updatedBy", "fullName email");
 
@@ -305,9 +316,14 @@ const getDeletedDepartments = async (req, res) => {
             isDeleted: true
         };
         const { page, limit, skip } = getPagination(req.query);
+        const departmentQuery = Department.find(filter);
+        if (req.query.view === "list") {
+            departmentQuery.select(DEPARTMENT_LIST_PROJECTION);
+        }
+
         const [departments, totalDepartments] = await Promise.all([
-            Department.find(filter)
-                .populate("departmentHead", "profileImage personalInfo employmentInfo")
+            departmentQuery
+                .populate("departmentHead", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ updatedAt: -1 })
                 .skip(skip)
                 .limit(limit),

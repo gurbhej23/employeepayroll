@@ -133,7 +133,7 @@ const MyLeaves = () => {
       try {
         const response = await api.get("/leaves/my", {
           ...authConfig,
-          params: { page, limit: 10 },
+          params: { page, limit: 10, view: "list" },
         });
         if (response.data?.success !== true || !Array.isArray(response.data.leaves)) {
           throw new Error(response.data?.message || "Unexpected leave response.");

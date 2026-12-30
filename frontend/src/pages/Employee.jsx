@@ -1,5 +1,5 @@
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Users,
   UserCheck,
@@ -36,7 +36,6 @@ import {
   Input,
   IconButton,
   ToastNotice,
-  PaginationControls,
 } from "../components/ui";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import EmployeeAvatar from "../components/EmployeeAvatar";
@@ -59,22 +58,29 @@ const initialFormData = {
   },
 };
 
+const EMPTY_EMPLOYEE_FILTERS = {
+  search: "",
+  departmentId: "",
+  employmentStatus: "",
+  employmentType: "",
+};
+
 const Employees = () => {
   const { accessToken } = useAuth();
 
   const [employeeList, setEmployeeList] = useState([]);
-  const [pendingEmployees, setPendingEmployees] = useState([]);
   const [deletedEmployees, setDeletedEmployees] = useState([]);
   const [departments, setDepartments] = useState([]);
 
   const [showDeleted, setShowDeleted] = useState(false);
+  const departmentsRequestRef = useRef(null);
 
   // SEARCH AND FILTER STATES
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("");
   const [employmentStatusFilter, setEmploymentStatusFilter] = useState("");
   const [employmentTypeFilter, setEmploymentTypeFilter] = useState("");
+  const [appliedFilters, setAppliedFilters] = useState(EMPTY_EMPLOYEE_FILTERS);
 
   // SERVER-SIDE PAGINATION
   const [pagination, setPagination] = useState({
@@ -86,7 +92,6 @@ const Employees = () => {
     hasPrevPage: false,
   });
   const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
-  const [pendingPagination, setPendingPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
 
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -126,13 +131,12 @@ const Employees = () => {
     [accessToken],
   );
 
-  // ACTIVE SERVER FILTERS
-  const activeFilters = {
-    search: debouncedSearch,
-    departmentId: departmentFilter,
-    employmentStatus: employmentStatusFilter,
-    employmentType: employmentTypeFilter,
-  };
+  const activeFilters = appliedFilters;
+  const hasUnappliedFilters =
+    search.trim() !== appliedFilters.search ||
+    departmentFilter !== appliedFilters.departmentId ||
+    employmentStatusFilter !== appliedFilters.employmentStatus ||
+    employmentTypeFilter !== appliedFilters.employmentType;
 
   // NOTIFICATION
   const showNotification = useCallback((type, message) => {
@@ -142,16 +146,6 @@ const Employees = () => {
       setNotification(null);
     }, 3500);
   }, []);
-
-  // DEBOUNCE SEARCH
-  // API request happens 500ms after the user stops typing.
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(search.trim());
-    }, 500);
-
-    return () => clearTimeout(timer);
-  }, [search]);
 
   // EMPLOYEE NAME
   const getEmployeeName = (employee) => {
@@ -212,6 +206,7 @@ const Employees = () => {
 
         params.append("page", page);
         params.append("limit", 10);
+        params.append("view", "directory");
 
         if (filters.search) {
           params.append("search", filters.search);
@@ -229,17 +224,10 @@ const Employees = () => {
           params.append("employmentType", filters.employmentType);
         }
 
-        const [response, departmentResponse] = await Promise.all([
-          api.get(`/employees?${params.toString()}`, authConfig),
-          api.get("/departments?limit=100", authConfig).catch((error) => {
-            console.error("Fetch departments error:", error);
-            return null;
-          }),
-        ]);
-
-        if (departmentResponse) {
-          setDepartments(departmentResponse.data.departments || []);
-        }
+        const response = await api.get(
+          `/employees?${params.toString()}`,
+          authConfig,
+        );
 
         // Supports both new and old API response structures.
         const employees = Array.isArray(response.data.data)
@@ -300,21 +288,43 @@ const Employees = () => {
     [authConfig, showNotification],
   );
 
-  // FETCH PENDING EMPLOYEES
-  const fetchPendingEmployees = useCallback(async (page = 1) => {
+  const fetchEmployeeDetails = useCallback(
+    async (employee) => {
+      const response = await api.get(`/employees/${employee._id}`, authConfig);
+      const details = response.data?.employee;
+
+      if (response.data?.success !== true || !details) {
+        throw new Error(
+          response.data?.message || "The server returned invalid employee details.",
+        );
+      }
+
+      return {
+        ...details,
+        employmentInfo: {
+          ...details.employmentInfo,
+          departmentId:
+            employee.employmentInfo?.departmentId ??
+            details.employmentInfo?.departmentId,
+        },
+      };
+    },
+    [authConfig],
+  );
+
+  // FETCH PENDING EMPLOYEE COUNT
+  const fetchPendingEmployeeCount = useCallback(async () => {
     try {
-      const response = await api.get(`/employees/pending?page=${page}&limit=10`, authConfig);
-
-      const employees = response.data.employees || [];
-      const pendingCount = response.data.count ?? employees.length;
-
-      setPendingEmployees(employees);
-      setPendingPagination(response.data.pagination || {
-        currentPage: page,
-        limit: 10,
-        totalItems: pendingCount,
-        totalPages: Math.ceil(pendingCount / 10),
-      });
+      const response = await api.get(
+        "/employees/pending?countOnly=true",
+        authConfig,
+      );
+      const pendingCount = response.data?.count;
+      if (response.data?.success !== true || !Number.isFinite(pendingCount)) {
+        throw new Error(
+          response.data?.message || "The server returned an invalid pending count.",
+        );
+      }
 
       setStats((previous) => ({
         ...previous,
@@ -329,7 +339,10 @@ const Employees = () => {
   const fetchDeletedEmployees = async (page = 1) => {
     setPageLoading(true);
     try {
-      const response = await api.get(`/employees/deleted?page=${page}&limit=10`, authConfig);
+      const response = await api.get(
+        `/employees/deleted?page=${page}&limit=10&view=directory`,
+        authConfig,
+      );
       setDeletedEmployees(response.data.employees || []);
       setDeletedPagination(response.data.pagination || {
         currentPage: response.data.currentPage || page,
@@ -354,21 +367,52 @@ const Employees = () => {
     await fetchEmployees(pagination.currentPage, activeFilters);
   };
 
+  // LOAD DEPARTMENTS ONCE
+  useEffect(() => {
+    if (!accessToken) return undefined;
+
+    let active = true;
+    let request = departmentsRequestRef.current;
+
+    if (!request || request.accessToken !== accessToken) {
+      const promise = api
+        .get("/departments?limit=100&view=list", authConfig)
+        .then((response) => response.data.departments || []);
+      request = { accessToken, promise };
+      departmentsRequestRef.current = request;
+    }
+
+    request.promise
+      .then((departmentList) => {
+        if (active) setDepartments(departmentList);
+      })
+      .catch((error) => {
+        if (departmentsRequestRef.current === request) {
+          departmentsRequestRef.current = null;
+        }
+        if (active) console.error("Fetch departments error:", error);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, authConfig]);
+
   // INITIAL LOAD: PENDING EMPLOYEES
   useEffect(() => {
     if (!accessToken) return;
 
     let active = true;
     Promise.resolve().then(() => {
-      if (active) fetchPendingEmployees();
+      if (active) fetchPendingEmployeeCount();
     });
 
     return () => {
       active = false;
     };
-  }, [accessToken, fetchPendingEmployees]);
+  }, [accessToken, fetchPendingEmployeeCount]);
 
-  // LOAD EMPLOYEES WHEN SEARCH OR FILTERS CHANGE
+  // LOAD EMPLOYEES WHEN APPLIED FILTERS CHANGE
   useEffect(() => {
     if (!accessToken || showDeleted) return;
 
@@ -377,12 +421,7 @@ const Employees = () => {
       if (!active) return;
 
       // Every new search/filter starts from page 1.
-      fetchEmployees(1, {
-        search: debouncedSearch,
-        departmentId: departmentFilter,
-        employmentStatus: employmentStatusFilter,
-        employmentType: employmentTypeFilter,
-      });
+      fetchEmployees(1, appliedFilters);
     });
 
     return () => {
@@ -391,10 +430,7 @@ const Employees = () => {
   }, [
     accessToken,
     showDeleted,
-    debouncedSearch,
-    departmentFilter,
-    employmentStatusFilter,
-    employmentTypeFilter,
+    appliedFilters,
     fetchEmployees,
   ]);
 
@@ -422,7 +458,7 @@ const Employees = () => {
 
       await Promise.all([
         fetchEmployees(1, activeFilters),
-        fetchPendingEmployees(),
+        fetchPendingEmployeeCount(),
       ]);
 
       showNotification(
@@ -442,39 +478,57 @@ const Employees = () => {
   };
 
   // VIEW EMPLOYEE
-  const handleViewEmployee = (employee) => {
-    setSelectedEmployee(employee);
-    setShowViewModal(true);
+  const handleViewEmployee = async (employee) => {
+    try {
+      const details = await fetchEmployeeDetails(employee);
+      setSelectedEmployee(details);
+      setShowViewModal(true);
+    } catch (error) {
+      console.error("Fetch employee details error:", error);
+      showNotification(
+        "error",
+        error.response?.data?.message || error.message || "Failed to fetch employee details.",
+      );
+    }
   };
 
   // EDIT EMPLOYEE
-  const handleEditEmployee = (employee) => {
-    setSelectedEmployee(employee);
+  const handleEditEmployee = async (employee) => {
+    try {
+      const details = await fetchEmployeeDetails(employee);
+      setSelectedEmployee(details);
 
-    const personal = employee.personalInfo || {};
-    const employment = employee.employmentInfo || {};
+      const personal = details.personalInfo || {};
+      const employment = details.employmentInfo || {};
 
-    setEditFormData({
-      personalInfo: {
-        firstName: personal.firstName || "",
-        middleName: personal.middleName || "",
-        lastName: personal.lastName || "",
-        workEmail: personal.workEmail || "",
-        phone: personal.phone || "",
-      },
-      employmentInfo: {
-        employeeCode: employment.employeeCode || "",
-        departmentId: getDepartmentId(employment.departmentId),
-        designation: employment.designation || "",
-        employmentType: employment.employmentType || "FULL_TIME",
-        joiningDate: employment.joiningDate
-          ? new Date(employment.joiningDate).toISOString().split("T")[0]
-          : "",
-        employmentStatus: employment.employmentStatus || "ACTIVE",
-      },
-    });
+      setEditFormData({
+        personalInfo: {
+          firstName: personal.firstName || "",
+          middleName: personal.middleName || "",
+          lastName: personal.lastName || "",
+          workEmail: personal.workEmail || "",
+          phone: personal.phone || "",
+        },
+        employmentInfo: {
+          employeeCode: employment.employeeCode || "",
+          departmentId: getDepartmentId(employment.departmentId),
+          designation: employment.designation || "",
+          employmentType: employment.employmentType || "FULL_TIME",
+          joiningDate: employment.joiningDate
+            ? new Date(employment.joiningDate).toISOString().split("T")[0]
+            : "",
+          employmentStatus: employment.employmentStatus || "ACTIVE",
+        },
+      });
 
-    setShowEditModal(true);
+      setShowEditModal(true);
+    } catch (error) {
+      console.error("Fetch employee details error:", error);
+      showNotification(
+        "error",
+        error.response?.data?.message || error.message || "Failed to fetch employee details.",
+      );
+    }
   };
 
   // UPDATE EMPLOYEE
@@ -638,10 +692,12 @@ const Employees = () => {
 
     setShowDeleted((previous) => !previous);
     setSearch("");
-    setDebouncedSearch("");
     setDepartmentFilter("");
     setEmploymentStatusFilter("");
     setEmploymentTypeFilter("");
+    setAppliedFilters((current) =>
+      Object.values(current).some(Boolean) ? EMPTY_EMPLOYEE_FILTERS : current,
+    );
   };
 
   // DELETED EMPLOYEES LOCAL SEARCH
@@ -662,45 +718,41 @@ const Employees = () => {
     });
   }, [deletedEmployees, search]);
 
-  // PENDING EMPLOYEES LOCAL SEARCH
-  const filteredPendingEmployees = useMemo(() => {
-    return pendingEmployees.filter((employee) => {
-      const name = getEmployeeName(employee).toLowerCase();
-      const code = (
-        employee.employmentInfo?.employeeCode || ""
-      ).toLowerCase();
-      const email = (
-        employee.personalInfo?.workEmail || ""
-      ).toLowerCase();
-      const query = search.toLowerCase();
-
-      return (
-        name.includes(query) || code.includes(query) || email.includes(query)
-      );
-    });
-  }, [pendingEmployees, search]);
-
   // REFRESH BUTTON
   const handleRefresh = async () => {
-    await Promise.all([
-      refreshEmployees(),
-      fetchPendingEmployees(),
-    ]);
-
     if (showDeleted) {
       await fetchDeletedEmployees();
+    } else {
+      await Promise.all([refreshEmployees(), fetchPendingEmployeeCount()]);
     }
 
     showNotification("success", "Employee list refreshed.");
   };
 
+  const handleApplyFilters = () => {
+    const nextFilters = {
+      search: search.trim(),
+      departmentId: departmentFilter,
+      employmentStatus: employmentStatusFilter,
+      employmentType: employmentTypeFilter,
+    };
+
+    setAppliedFilters((current) =>
+      Object.keys(nextFilters).every((key) => current[key] === nextFilters[key])
+        ? current
+        : nextFilters,
+    );
+  };
+
   // CLEAR FILTERS
   const handleClearFilters = () => {
     setSearch("");
-    setDebouncedSearch("");
     setDepartmentFilter("");
     setEmploymentStatusFilter("");
     setEmploymentTypeFilter("");
+    setAppliedFilters((current) =>
+      Object.values(current).some(Boolean) ? EMPTY_EMPLOYEE_FILTERS : current,
+    );
   };
 
   return (
@@ -807,9 +859,12 @@ const Employees = () => {
 
               <Input
                 type="text"
-                placeholder="Search name, email or code..."
+                placeholder="Search name, email or code; then apply"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") handleApplyFilters();
+                }}
                 className="w-full bg-slate-50 py-2.5 pl-10 pr-4 focus:bg-white"
               />
             </div>
@@ -857,16 +912,28 @@ const Employees = () => {
               />
 
               <div className="flex items-end">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleClearFilters}
-                  className="w-full"
-                >
-                  <X size={15} />
-                  Clear Filters
-                </Button>
+                <div className="flex w-full gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="md"
+                    onClick={handleApplyFilters}
+                    disabled={!hasUnappliedFilters || pageLoading}
+                    className="flex-1"
+                  >
+                    Apply Filters
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="md"
+                    onClick={handleClearFilters}
+                    className="flex-1"
+                  >
+                    <X size={15} />
+                    Clear
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -1101,105 +1168,6 @@ const Employees = () => {
             </div>
         </div>
       </Card>
-
-      {/* PENDING ADMIN APPROVAL */}
-      {!showDeleted && (
-        <Card as="section" className="mt-6 overflow-hidden border-amber-200">
-          <div className="flex flex-col gap-3 border-b border-amber-100 bg-amber-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="flex items-center gap-2 text-lg font-bold text-slate-900">
-                <Clock size={19} className="text-amber-600" />
-                Pending Admin Approval
-              </h2>
-
-              <p className="mt-1 text-sm text-slate-600">
-                Employees added by HR appear here until an Admin approves them.
-              </p>
-            </div>
-
-            <span className="inline-flex w-fit items-center rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
-              {pendingPagination.totalItems} pending
-            </span>
-          </div>
-
-          {filteredPendingEmployees.length ? (
-            <div className="overflow-x-auto">
-              <DataTable minWidth="min-w-[760px]">
-                <thead className="bg-slate-50">
-                  <tr>
-                    <th className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Employee
-                    </th>
-                    <th className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Employee Code
-                    </th>
-                    <th className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Department
-                    </th>
-                    <th className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Designation
-                    </th>
-                    <th className="px-6 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Approval Status
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-100">
-                  {filteredPendingEmployees.map((employee) => {
-                    const employment = employee.employmentInfo || {};
-
-                    return (
-                      <tr
-                        key={employee._id}
-                        className="transition hover:bg-amber-50/30"
-                      >
-                        <td className="px-6 py-4">
-                          <p className="font-semibold text-slate-900">
-                            {getEmployeeName(employee)}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {employee.personalInfo?.workEmail || "No email"}
-                          </p>
-                        </td>
-
-                        <td className="px-6 py-4 text-sm font-medium text-slate-700">
-                          {employment.employeeCode || "--"}
-                        </td>
-
-                        <td className="px-6 py-4 text-sm text-slate-600">
-                          {getDepartmentName(employment.departmentId)}
-                        </td>
-
-                        <td className="px-6 py-4 text-sm text-slate-600">
-                          {employment.designation || "--"}
-                        </td>
-
-                        <td className="px-6 py-4">
-                          <StatusBadge status={employee.approvalStatus} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </DataTable>
-            </div>
-          ) : (
-            <div className="px-6 py-8 text-center">
-              <p className="text-sm font-medium text-slate-600">
-                {search
-                  ? "No pending employees match your search."
-                  : "No employees are waiting for approval."}
-              </p>
-            </div>
-          )}
-          <PaginationControls
-            pagination={pendingPagination}
-            itemLabel="pending employees"
-            onPageChange={fetchPendingEmployees}
-          />
-        </Card>
-      )}
 
       {/* ADD EMPLOYEE MODAL */}
       {showModal && (

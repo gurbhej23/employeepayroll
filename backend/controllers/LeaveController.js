@@ -5,6 +5,9 @@ const User = require("../models/User");
 const Attendance = require("../models/Attendance");
 const Holiday = require("../models/Holiday");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
+
+const LEAVE_LIST_PROJECTION =
+    "_id employeeId leaveType startDate endDate totalDays reason status rejectionReason createdAt";
 const {
     getAttendancePolicy,
     getDateKeyInTimezone,
@@ -108,8 +111,16 @@ const getMyLeaves = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+        const leaveQuery = Leave.find(filter)
+            .sort({ createdAt: -1 })
+            .skip(skip)
+            .limit(limit);
+        if (req.query.view === "list") {
+            leaveQuery.select("_id leaveType startDate endDate totalDays reason status rejectionReason createdAt updatedAt");
+        }
+
         const [leaves, totalItems] = await Promise.all([
-            Leave.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit),
+            leaveQuery,
             Leave.countDocuments(filter)
         ]);
 
@@ -136,10 +147,16 @@ const getAllLeaves = async (req, res) => {
             isDeleted: false
         };
         const { page, limit, skip } = getPagination(req.query);
+        const leaveQuery = Leave.find(filter);
+        if (req.query.view === "list") {
+            leaveQuery.select(LEAVE_LIST_PROJECTION);
+        } else {
+            leaveQuery.populate("approvedBy", "fullName email");
+        }
+
         const [leaves, totalItems] = await Promise.all([
-            Leave.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
-                .populate("approvedBy", "fullName email")
+            leaveQuery
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -172,7 +189,7 @@ const getPendingLeaves = async (req, res) => {
         const { page, limit, skip } = getPagination(req.query);
         const [leaves, totalItems] = await Promise.all([
             Leave.find(filter)
-                .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+                .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limit),
@@ -211,7 +228,7 @@ const getLeaveById = async (req, res) => {
             _id: id,
             isDeleted: false
         })
-            .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+            .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
             .populate("approvedBy", "fullName email");
 
         if (!leave) {
@@ -251,7 +268,7 @@ const getLeavesByEmployee = async (req, res) => {
             employeeId,
             isDeleted: false
         })
-            .populate("employeeId", "profileImage personalInfo employmentInfo.employeeCode")
+            .populate("employeeId", "profileImage personalInfo.firstName personalInfo.middleName personalInfo.lastName employmentInfo.employeeCode")
             .sort({ createdAt: -1 });
 
         return res.status(200).json({

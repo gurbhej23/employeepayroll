@@ -300,7 +300,14 @@ const HrDashboard = () => {
   );
 
   useEffect(() => {
-    fetchDashboardData();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchDashboardData();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [fetchDashboardData]);
 
   useEffect(() => {

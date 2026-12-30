@@ -110,7 +110,7 @@ const Settings = () => {
     defaultAttendanceSettings,
   );
   const [attendanceSettingsLoading, setAttendanceSettingsLoading] =
-    useState(true);
+    useState(false);
   const [attendanceSettingsSaving, setAttendanceSettingsSaving] =
     useState(false);
   const [attendanceSettingsMessage, setAttendanceSettingsMessage] =
@@ -121,6 +121,7 @@ const Settings = () => {
   useEffect(() => {
     let active = true;
     const loadAttendanceSettings = async () => {
+      setAttendanceSettingsLoading(true);
       try {
         const response = await api.get("/attendance/settings", {
           headers: { Authorization: `Bearer ${accessToken}` },
@@ -146,8 +147,11 @@ const Settings = () => {
       }
     };
 
-    if (accessToken) loadAttendanceSettings();
-    else setAttendanceSettingsLoading(false);
+    if (accessToken) {
+      Promise.resolve().then(() => {
+        if (active) loadAttendanceSettings();
+      });
+    }
 
     return () => {
       active = false;

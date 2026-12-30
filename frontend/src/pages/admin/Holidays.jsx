@@ -276,10 +276,6 @@ const Holidays = () => {
     };
   }, [accessToken, fetchHolidays]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [search, typeFilter, dateFilter, sortOrder]);
-
   // --------------------------------------
   // STATISTICS
   // --------------------------------------
@@ -689,11 +685,12 @@ const Holidays = () => {
             </p>
 
             <button
-              onClick={() =>
+              onClick={() => {
                 setSortOrder((previous) =>
                   previous === "ASC" ? "DESC" : "ASC",
-                )
-              }
+                );
+                setPage(1);
+              }}
               className="text-sm text-blue-600 font-semibold hover:text-blue-700"
             >
               Date: {sortOrder === "ASC" ? "Oldest first" : "Newest first"}

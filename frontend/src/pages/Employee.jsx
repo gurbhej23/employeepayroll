@@ -79,14 +79,14 @@ const Employees = () => {
   // SERVER-SIDE PAGINATION
   const [pagination, setPagination] = useState({
     currentPage: 1,
-    limit: 5,
+    limit: 10,
     totalEmployees: 0,
     totalPages: 0,
     hasNextPage: false,
     hasPrevPage: false,
   });
-  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 5, totalItems: 0, totalPages: 0 });
-  const [pendingPagination, setPendingPagination] = useState({ currentPage: 1, limit: 5, totalItems: 0, totalPages: 0 });
+  const [deletedPagination, setDeletedPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
+  const [pendingPagination, setPendingPagination] = useState({ currentPage: 1, limit: 10, totalItems: 0, totalPages: 0 });
 
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -211,7 +211,7 @@ const Employees = () => {
         const params = new URLSearchParams();
 
         params.append("page", page);
-        params.append("limit", 5);
+        params.append("limit", 10);
 
         if (filters.search) {
           params.append("search", filters.search);
@@ -258,11 +258,11 @@ const Employees = () => {
         const totalPages =
           paginationData.totalPages ??
           response.data.totalPages ??
-          (totalEmployees > 0 ? Math.ceil(totalEmployees / 5) : 0);
+          (totalEmployees > 0 ? Math.ceil(totalEmployees / 10) : 0);
 
         const nextPagination = {
           currentPage: paginationData.currentPage ?? page,
-          limit: paginationData.limit ?? 5,
+          limit: paginationData.limit ?? 10,
           totalEmployees,
           totalPages,
           hasNextPage: paginationData.hasNextPage ?? page < totalPages,
@@ -303,7 +303,7 @@ const Employees = () => {
   // FETCH PENDING EMPLOYEES
   const fetchPendingEmployees = useCallback(async (page = 1) => {
     try {
-      const response = await api.get(`/employees/pending?page=${page}&limit=5`, authConfig);
+      const response = await api.get(`/employees/pending?page=${page}&limit=10`, authConfig);
 
       const employees = response.data.employees || [];
       const pendingCount = response.data.count ?? employees.length;
@@ -311,9 +311,9 @@ const Employees = () => {
       setPendingEmployees(employees);
       setPendingPagination(response.data.pagination || {
         currentPage: page,
-        limit: 5,
+        limit: 10,
         totalItems: pendingCount,
-        totalPages: Math.ceil(pendingCount / 5),
+        totalPages: Math.ceil(pendingCount / 10),
       });
 
       setStats((previous) => ({
@@ -329,11 +329,11 @@ const Employees = () => {
   const fetchDeletedEmployees = async (page = 1) => {
     setPageLoading(true);
     try {
-      const response = await api.get(`/employees/deleted?page=${page}&limit=5`, authConfig);
+      const response = await api.get(`/employees/deleted?page=${page}&limit=10`, authConfig);
       setDeletedEmployees(response.data.employees || []);
       setDeletedPagination(response.data.pagination || {
         currentPage: response.data.currentPage || page,
-        limit: 5,
+        limit: 10,
         totalItems: response.data.totalEmployees || 0,
         totalPages: response.data.totalPages || 0,
       });
@@ -358,20 +358,36 @@ const Employees = () => {
   useEffect(() => {
     if (!accessToken) return;
 
-    fetchPendingEmployees();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) fetchPendingEmployees();
+    });
+
+    return () => {
+      active = false;
+    };
   }, [accessToken, fetchPendingEmployees]);
 
   // LOAD EMPLOYEES WHEN SEARCH OR FILTERS CHANGE
   useEffect(() => {
     if (!accessToken || showDeleted) return;
 
-    // Every new search/filter starts from page 1.
-    fetchEmployees(1, {
-      search: debouncedSearch,
-      departmentId: departmentFilter,
-      employmentStatus: employmentStatusFilter,
-      employmentType: employmentTypeFilter,
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+
+      // Every new search/filter starts from page 1.
+      fetchEmployees(1, {
+        search: debouncedSearch,
+        departmentId: departmentFilter,
+        employmentStatus: employmentStatusFilter,
+        employmentType: employmentTypeFilter,
+      });
     });
+
+    return () => {
+      active = false;
+    };
   }, [
     accessToken,
     showDeleted,

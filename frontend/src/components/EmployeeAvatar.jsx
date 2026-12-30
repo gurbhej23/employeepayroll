@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 const getEmployeeName = (employee) => {
   const personalInfo = employee?.personalInfo || {};
@@ -30,11 +30,10 @@ export default function EmployeeAvatar({
 }) {
   const profileImage = employee?.profileImage;
   const displayName = name || getEmployeeName(employee);
-  const [imageUnavailable, setImageUnavailable] = useState(false);
-
-  useEffect(() => {
-    setImageUnavailable(false);
-  }, [profileImage]);
+  const [failedProfileImage, setFailedProfileImage] = useState(null);
+  const imageUnavailable = Boolean(
+    profileImage && failedProfileImage === profileImage,
+  );
 
   return (
     <span
@@ -47,7 +46,7 @@ export default function EmployeeAvatar({
           src={profileImage}
           alt=""
           className="h-full w-full object-cover"
-          onError={() => setImageUnavailable(true)}
+          onError={() => setFailedProfileImage(profileImage)}
         />
       ) : (
         <span>{getInitials(displayName)}</span>

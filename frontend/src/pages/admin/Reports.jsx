@@ -336,6 +336,7 @@ const Reports = () => {
     setLeaveData,
     setPayrollData,
     setDepartmentData,
+    setPagination,
   ]);
 
   useEffect(() => {

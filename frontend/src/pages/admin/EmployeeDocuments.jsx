@@ -823,7 +823,7 @@ const EmployeeDocuments = () => {
 
       {/* Upload Modal */}
       {showUpload && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
               <div className="flex items-center gap-3">
@@ -970,7 +970,7 @@ const EmployeeDocuments = () => {
 
       {/* Document Details Modal */}
       {showView && selectedDocument && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5">
           <div
             role="dialog"
             aria-modal="true"
@@ -1123,7 +1123,7 @@ const EmployeeDocuments = () => {
 
       {/* Reject Modal */}
       {showReject && selectedDocument && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl">
             <div className="p-5 border-b flex items-center justify-between">
               <div className="flex items-center gap-3">

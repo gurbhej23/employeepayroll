@@ -22,6 +22,7 @@ import api from "../../services/api";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
+  DatePicker,
   IconButton,
   ModalShell,
   Select,
@@ -729,25 +730,33 @@ const MyLeaves = () => {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold text-slate-700">Start date</span>
-              <input
-                type="date"
+              <DatePicker
+                id="leave-start-date"
                 name="startDate"
                 value={form.startDate}
-                onChange={handleFormChange}
+                onChange={(startDate) =>
+                  setForm((previous) => ({ ...previous, startDate }))
+                }
                 required
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                ariaLabel="Leave start date"
+                placeholder="Select start date"
+                inputClassName="!h-12 !rounded-xl"
               />
             </label>
             <label className="block">
               <span className="mb-1.5 block text-sm font-semibold text-slate-700">End date</span>
-              <input
-                type="date"
+              <DatePicker
+                id="leave-end-date"
                 name="endDate"
                 value={form.endDate}
                 min={form.startDate || undefined}
-                onChange={handleFormChange}
+                onChange={(endDate) =>
+                  setForm((previous) => ({ ...previous, endDate }))
+                }
                 required
-                className="h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+                ariaLabel="Leave end date"
+                placeholder="Select end date"
+                inputClassName="!h-12 !rounded-xl"
               />
             </label>
           </div>

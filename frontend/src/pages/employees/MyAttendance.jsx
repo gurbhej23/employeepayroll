@@ -25,7 +25,14 @@ import {
   getStoredDateKey,
   formatTimeInTimezone,
 } from "../../utils/attendanceTimezone";
-import { Select, StatCard, StatusBadge, PaginationControls } from "../../components/ui";
+import {
+  DatePicker,
+  Select,
+  StatCard,
+  StatusBadge,
+  PaginationControls,
+  ToastNotice,
+} from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 // ======================================
@@ -356,15 +363,11 @@ const MyAttendance = () => {
         </div>
       )}
 
-      {success && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-700"
-        >
-          <CheckCircle2 size={19} className="mt-0.5 shrink-0" />
-          <p className="leading-5">{success}</p>
-        </div>
-      )}
+      <ToastNotice
+        message={success}
+        type="success"
+        onClose={() => setSuccess("")}
+      />
 
       {/* TODAY'S ATTENDANCE */}
 
@@ -592,11 +595,12 @@ const MyAttendance = () => {
             <span className="mb-1.5 block text-xs font-semibold text-slate-600">
               From date
             </span>
-            <input
-              type="date"
+            <DatePicker
               value={fromDate}
-              onChange={(event) => setFromDate(event.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+              onChange={setFromDate}
+              ariaLabel="Attendance from date"
+              placeholder="Select start date"
+              inputClassName="!h-11 !rounded-xl"
             />
           </label>
 
@@ -604,11 +608,12 @@ const MyAttendance = () => {
             <span className="mb-1.5 block text-xs font-semibold text-slate-600">
               To date
             </span>
-            <input
-              type="date"
+            <DatePicker
               value={toDate}
-              onChange={(event) => setToDate(event.target.value)}
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
+              onChange={setToDate}
+              ariaLabel="Attendance to date"
+              placeholder="Select end date"
+              inputClassName="!h-11 !rounded-xl"
             />
           </label>
         </div>

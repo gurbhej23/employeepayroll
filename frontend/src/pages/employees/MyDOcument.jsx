@@ -18,7 +18,13 @@ import {
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
-import { IconButton, Select, StatCard, PaginationControls } from "../../components/ui";
+import {
+  IconButton,
+  Select,
+  StatCard,
+  PaginationControls,
+  ToastNotice,
+} from "../../components/ui";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 
 const documentTypes = [
@@ -262,29 +268,11 @@ const MyDocuments = () => {
 
   return (
     <div className="space-y-7 pb-3">
-      {/* Toast */}
-      {toast && (
-        <div
-          className={`fixed right-5 top-5 z-[100] flex items-center gap-3 rounded-xl px-5 py-4 text-sm font-medium text-white shadow-xl ${
-            toast.type === "error" ? "bg-red-600" : "bg-emerald-600"
-          }`}
-        >
-          {toast.type === "error" ? (
-            <XCircle size={20} />
-          ) : (
-            <CheckCircle size={20} />
-          )}
-          {toast.message}
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={() => setToast(null)}
-            className="cursor-pointer rounded-md p-1 transition hover:bg-white/15"
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
+      <ToastNotice
+        message={toast?.message}
+        type={toast?.type}
+        onClose={() => setToast(null)}
+      />
 
       {/* Header */}
       <PageHeader
@@ -628,7 +616,7 @@ const MyDocuments = () => {
 
       {/* Upload Modal */}
       {showUpload && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
           <div className="my-auto max-h-[min(90vh,880px)] w-full max-w-lg overflow-y-auto rounded-2xl border border-white/70 bg-white shadow-2xl">
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 px-6 py-5 backdrop-blur">
               <div className="min-w-0">
@@ -741,7 +729,7 @@ const MyDocuments = () => {
 
       {/* Selected document details */}
       {selectedDocument && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+        <div className="payroll-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
           <div className="my-auto w-full max-w-md overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
               <div className="flex items-center gap-3">

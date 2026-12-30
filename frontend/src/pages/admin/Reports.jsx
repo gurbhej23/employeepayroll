@@ -36,7 +36,7 @@ import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   Button,
   Card,
-  Input,
+  DatePicker,
   Notice,
   Select,
   StatCard,
@@ -679,11 +679,12 @@ const Reports = () => {
             <label className="mb-1.5 block text-xs font-medium text-slate-600">
               Start Date
             </label>
-            <Input
-              type="date"
+            <DatePicker
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="!min-h-9 h-9 rounded-lg px-3 py-2 text-xs"
+              onChange={setStartDate}
+              ariaLabel="Report start date"
+              placeholder="Select start date"
+              inputClassName="!min-h-9 !h-9 !rounded-lg !pl-10 !pr-10 !py-1.5 !text-xs"
             />
           </div>
 
@@ -691,12 +692,13 @@ const Reports = () => {
             <label className="mb-1.5 block text-xs font-medium text-slate-600">
               End Date
             </label>
-            <Input
-              type="date"
+            <DatePicker
               min={startDate || undefined}
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="!min-h-9 h-9 rounded-lg px-3 py-2 text-xs"
+              onChange={setEndDate}
+              ariaLabel="Report end date"
+              placeholder="Select end date"
+              inputClassName="!min-h-9 !h-9 !rounded-lg !pl-10 !pr-10 !py-1.5 !text-xs"
             />
           </div>
 

@@ -7,7 +7,7 @@ import {
   formatStoredDate,
   getStoredDateKey,
 } from "../utils/attendanceTimezone";
-import { StatCard } from "../components/ui";
+import { StatCard, ToastNotice } from "../components/ui";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
 import EmployeeAvatar from "../components/EmployeeAvatar";
 
@@ -161,6 +161,7 @@ const EmployeeDashboard = () => {
   const [sectionErrors, setSectionErrors] = useState({});
   const [profileImageUploading, setProfileImageUploading] = useState(false);
   const [profileImageMessage, setProfileImageMessage] = useState("");
+  const [profileImageMessageType, setProfileImageMessageType] = useState("info");
 
   const fetchDashboardData = useCallback(
     async ({ silent = false } = {}) => {
@@ -284,12 +285,14 @@ const EmployeeDashboard = () => {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
+      setProfileImageMessageType("error");
       setProfileImageMessage("Please select an image file.");
       e.target.value = "";
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
+      setProfileImageMessageType("error");
       setProfileImageMessage("Image size must be less than 5 MB.");
       e.target.value = "";
       return;
@@ -326,11 +329,13 @@ const EmployeeDashboard = () => {
           }));
         }
 
+        setProfileImageMessageType("success");
         setProfileImageMessage("Profile picture updated successfully.");
       }
     } catch (error) {
       console.error("Profile image upload error:", error);
 
+      setProfileImageMessageType("error");
       setProfileImageMessage(
         error.response?.data?.message || "Failed to upload profile picture.",
       );
@@ -830,16 +835,16 @@ const EmployeeDashboard = () => {
                   </div>
                 </div>
 
-                {profileImageMessage && (
-                  <p className="pb-3 text-sm text-blue-600" role="status">
-                    {profileImageMessage}
-                  </p>
-                )} 
               </div>
             </div>
           </div>
         </div>
       </section>
+      <ToastNotice
+        message={profileImageMessage}
+        type={profileImageMessageType}
+        onClose={() => setProfileImageMessage("")}
+      />
     </div>
   );
 };

@@ -29,22 +29,29 @@ export default function ModalShell({
   headerClassName = "",
 }) {
   const accessibleTitle = title || ariaLabel || "Dialog";
+  const handlePanelKeyDown = (event) => {
+    if (event.key === "Escape" && !closeDisabled) {
+      event.stopPropagation();
+      onClose();
+    }
+  };
 
   return (
     <Dialog
       open={open}
-      onClose={closeDisabled ? () => {} : onClose}
+      onClose={() => {}}
       aria-label={ariaLabel}
       className="relative z-[60]"
     >
       <div
         aria-hidden="true"
-        className="fixed inset-0 bg-slate-950/55 backdrop-blur-sm transition-opacity"
+        className="payroll-modal-backdrop fixed inset-0 bg-slate-950/55 backdrop-blur-sm transition-opacity"
       />
 
       <div className="fixed inset-0 overflow-y-auto">
         <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
           <DialogPanel
+            onKeyDownCapture={handlePanelKeyDown}
             className={`relative flex max-h-[calc(100dvh_-_2rem)] w-full ${
               sizes[size] || sizes.lg
             } flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl ${panelClassName}`}

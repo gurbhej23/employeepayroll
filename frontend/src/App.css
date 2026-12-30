@@ -67,6 +67,29 @@ body {
   font-weight: 500;
 }
 
+html:has(.payroll-modal-backdrop),
+body:has(.payroll-modal-backdrop) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.payroll-modal-backdrop {
+  isolation: isolate;
+  overscroll-behavior: contain;
+  background-color: rgb(15 23 42 / 55%);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.payroll-modal-backdrop > div {
+  border: 1px solid #e2e8f0;
+  border-radius: 1.25rem;
+  background-color: #fff;
+  box-shadow:
+    0 24px 60px rgb(15 23 42 / 18%),
+    0 8px 20px rgb(15 23 42 / 8%);
+}
+
 button:not(:disabled) {
   cursor: pointer;
 }
@@ -87,64 +110,123 @@ table td {
 
 .payroll-datepicker-popper .react-datepicker {
   overflow: hidden;
-  border: 1px solid #e2e8f0;
-  border-radius: 0.875rem;
+  min-width: 18rem;
+  border: 1px solid #dbe4f0;
+  border-radius: 1rem;
   background: #fff;
-  box-shadow: 0 16px 40px rgb(15 23 42 / 14%);
+  box-shadow:
+    0 20px 45px rgb(15 23 42 / 16%),
+    0 4px 12px rgb(15 23 42 / 6%);
   font-family: inherit;
   animation: payroll-picker-enter 140ms ease-out;
 }
 
 .payroll-datepicker-popper .react-datepicker__header {
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #e8edf5;
   background: #fff;
   padding: 0;
 }
 
+.payroll-datepicker-popper .react-datepicker__day-names {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  padding: 0.35rem 0.75rem 0;
+}
+
 .payroll-datepicker-popper .react-datepicker__day-name {
+  width: 2.35rem;
+  margin: 0;
   color: #64748b;
   font-size: 0.7rem;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 2rem;
+}
+
+.payroll-datepicker-popper .react-datepicker__month {
+  margin: 0;
+  padding: 0.45rem 0.75rem 0.75rem;
 }
 
 .payroll-datepicker-popper .react-datepicker__day,
 .payroll-datepicker-popper .react-datepicker__month-text {
-  border-radius: 0.55rem;
+  width: 2.35rem;
+  height: 2.35rem;
+  margin: 0.08rem;
+  border-radius: 0.7rem;
   color: #334155;
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 2.35rem;
 }
 
 .payroll-datepicker-popper .react-datepicker__day:hover,
 .payroll-datepicker-popper .react-datepicker__month-text:hover {
-  background: #eff6ff;
-  color: #1d4ed8;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.payroll-datepicker-popper .react-datepicker__day--today:not(.react-datepicker__day--selected) {
+  box-shadow: inset 0 0 0 1px #a5b4fc;
+  color: #4338ca;
+  font-weight: 700;
 }
 
 .payroll-datepicker-popper .react-datepicker__day--selected,
 .payroll-datepicker-popper .react-datepicker__day--keyboard-selected,
 .payroll-datepicker-popper .react-datepicker__month-text--selected {
-  background: #2563eb;
+  background: #4f46e5;
   color: #fff;
+  font-weight: 700;
 }
 
 .payroll-datepicker-popper .react-datepicker__day--selected:hover,
 .payroll-datepicker-popper .react-datepicker__month-text--selected:hover {
-  background: #1d4ed8;
+  background: #4338ca;
   color: #fff;
 }
 
+.payroll-datepicker-popper .react-datepicker__day--outside-month {
+  color: #a0aec0;
+}
+
+.payroll-datepicker-popper .react-datepicker__day--disabled,
+.payroll-datepicker-popper .react-datepicker__month-text--disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.payroll-datepicker-popper .react-datepicker__day--disabled:hover,
+.payroll-datepicker-popper .react-datepicker__month-text--disabled:hover {
+  background: transparent;
+  color: #cbd5e1;
+}
+
 .payroll-datepicker-popper .react-datepicker__time-container {
-  border-left: 1px solid #f1f5f9;
+  border-left: 1px solid #e8edf5;
+}
+
+.payroll-datepicker-popper .react-datepicker__time-container .react-datepicker__time {
+  border-radius: 0 0 1rem 0;
+  background: #fff;
+}
+
+.payroll-datepicker-popper .react-datepicker__time-list-item {
+  height: 2rem !important;
+  padding: 0.45rem 0.75rem !important;
+  color: #334155;
+  transition: background-color 120ms ease, color 120ms ease;
 }
 
 .payroll-datepicker-popper .react-datepicker__time-list-item--selected {
-  background: #2563eb !important;
+  background: #4f46e5 !important;
   color: #fff !important;
   font-weight: 600;
 }
 
 .payroll-datepicker-popper .react-datepicker__time-list-item:hover {
-  background: #eff6ff !important;
-  color: #1d4ed8;
+  background: #eef2ff !important;
+  color: #4338ca;
 }
 
 @keyframes payroll-picker-enter {

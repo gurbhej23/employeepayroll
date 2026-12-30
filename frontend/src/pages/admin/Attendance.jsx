@@ -31,6 +31,7 @@ import {
   DatePicker,
   DateTimePicker,
   Input,
+  MonthPicker,
   Notice,
   Select,
   StatCard,
@@ -503,15 +504,15 @@ const Attendance = () => {
             />
           </div>
 
-          <Input
-            type="month"
-            aria-label="Filter attendance by month"
+          <MonthPicker
+            ariaLabel="Filter attendance by month"
             value={selectedMonth}
-            onChange={(event) => {
-              setSelectedMonth(event.target.value);
-              if (event.target.value) setSelectedDate("");
+            onChange={(month) => {
+              setSelectedMonth(month);
+              if (month) setSelectedDate("");
             }}
-            className="h-11 min-h-11 w-full min-w-0 px-3"
+            placeholder="Select month"
+            inputClassName="!h-11 !min-h-11 !pl-10 !pr-10"
           />
 
           <Select
@@ -732,7 +733,7 @@ const Attendance = () => {
       {/* Attendance Details Modal */}
       {selectedAttendance && !showEditModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
           onClick={() => setSelectedAttendance(null)}
         >
           <div
@@ -950,7 +951,7 @@ const Attendance = () => {
 
       {showEditModal && selectedAttendance && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
+          className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
           onClick={closeEditModal}
         >
           <div

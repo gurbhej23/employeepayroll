@@ -1383,7 +1383,7 @@ const EmployeeFormModal = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
       <div className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* MODAL HEADER */}
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
@@ -1801,7 +1801,7 @@ const ViewEmployeeModal = ({ employee, onClose }) => {
       : employment.departmentId || "Not assigned";
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
       <div className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* HEADER */}
         <div className="flex items-start justify-between border-b border-slate-200 p-6">

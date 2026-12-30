@@ -15,7 +15,8 @@ const {
     getPendingEmployees,
     approveEmployee,
     rejectEmployee,
-    getMyEmployeeProfile
+    getMyEmployeeProfile,
+    updateMyEmployeeProfile
 } = require("../controllers/employeeController");
 
 const authMiddleware = require("../middlewares/authMiddleware");
@@ -88,6 +89,14 @@ router.get(
     requirePasswordChange,
     authorizeRoles("EMPLOYEE"),
     getMyEmployeeProfile
+);
+
+router.patch(
+    "/employees/me",
+    authMiddleware,
+    requirePasswordChange,
+    authorizeRoles("EMPLOYEE"),
+    updateMyEmployeeProfile
 );
 
 // GET - Get Employee By ID

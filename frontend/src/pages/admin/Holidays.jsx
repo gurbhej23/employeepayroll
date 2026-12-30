@@ -24,6 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
+  DatePicker,
   IconButton,
   Select,
   StatCard,
@@ -882,7 +883,7 @@ const Holidays = () => {
       {/* ---------------------------------- */}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between px-6 py-5 border-b border-slate-200">
               <div>
@@ -931,13 +932,17 @@ const Holidays = () => {
                     Holiday Date <span className="text-red-500">*</span>
                   </label>
 
-                  <input
-                    type="date"
+                  <DatePicker
+                    id="holiday-date"
                     name="date"
                     value={formData.date}
-                    onChange={handleInputChange}
+                    onChange={(date) =>
+                      setFormData((previous) => ({ ...previous, date }))
+                    }
                     required
-                    className="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500"
+                    ariaLabel="Holiday date"
+                    placeholder="Select holiday date"
+                    inputClassName="!h-12 !rounded-xl !pl-10 !pr-10"
                   />
                 </div>
 
@@ -1013,7 +1018,7 @@ const Holidays = () => {
       {/* ---------------------------------- */}
 
       {showDetails && selectedHoliday && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5">
           <div className="flex max-h-[92vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4 sm:px-6">
               <div>

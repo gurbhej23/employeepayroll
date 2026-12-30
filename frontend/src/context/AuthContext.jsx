@@ -29,6 +29,14 @@ export const AuthProvider = ({ children }) => {
     setUser(null);
   };
 
+  const updateUser = (updates) => {
+    if (!user) return;
+
+    const updatedUser = { ...user, ...updates };
+    sessionStorage.setItem("user", JSON.stringify(updatedUser));
+    setUser(updatedUser);
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -37,6 +45,7 @@ export const AuthProvider = ({ children }) => {
         isAuthenticated: !!accessToken && !!user,
         login,
         logout,
+        updateUser,
       }}
     >
       {children}

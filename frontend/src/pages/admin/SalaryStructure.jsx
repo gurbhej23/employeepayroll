@@ -23,6 +23,7 @@ import { useAuth } from "../../context/AuthContext";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
+  DatePicker,
   IconButton,
   Select,
   StatCard,
@@ -246,7 +247,7 @@ function SalaryModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5">
+    <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5">
       <div className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
           <div>
@@ -319,13 +320,17 @@ function SalaryModal({
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">
                   Effective From *
                 </label>
-                <input
-                  type="date"
+                <DatePicker
+                  id="salary-effective-from"
                   name="effectiveFrom"
                   value={form.effectiveFrom}
-                  onChange={changeField}
+                  onChange={(effectiveFrom) =>
+                    setForm((previous) => ({ ...previous, effectiveFrom }))
+                  }
                   required
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50"
+                  ariaLabel="Salary effective from date"
+                  placeholder="Select effective date"
+                  inputClassName="!rounded-lg !py-2.5 !pl-10"
                 />
               </div>
             </div>
@@ -449,7 +454,7 @@ function DetailsModal({ salary, onClose, onEdit }) {
     Number(salary.otherDeductions || 0);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
       <div className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
           <div>

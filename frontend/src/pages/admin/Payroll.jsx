@@ -205,7 +205,7 @@ function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
       <div className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
         <ModalHeader
           eyebrow="Payroll Processing"
@@ -362,7 +362,7 @@ function PaymentModal({ payroll, onClose, onSubmit, saving }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
       <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
         <ModalHeader
           eyebrow="Payment Processing"
@@ -476,7 +476,7 @@ function PayrollDetailsModal({ payroll, onClose }) {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
+    <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm">
       <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <ModalHeader
           eyebrow="Payroll Information"

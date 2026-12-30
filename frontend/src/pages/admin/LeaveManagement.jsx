@@ -17,7 +17,17 @@ import {
 import api from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
-import { Button, Card, DataTable, Input, Notice, Select, StatCard, PaginationControls } from "../../components/ui";
+import {
+  Button,
+  Card,
+  DataTable,
+  Input,
+  Notice,
+  Select,
+  StatCard,
+  PaginationControls,
+  ToastNotice,
+} from "../../components/ui";
 import IconButton from "../../components/ui/IconButton";
 import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 import EmployeeAvatar from "../../components/EmployeeAvatar";
@@ -267,31 +277,11 @@ const LeaveManagement = () => {
 
   return (
     <div className="space-y-6">
-      {/* Notification */}
-      {notification.message && (
-        <div
-          className={`fixed right-5 top-5 z-[60] flex items-center gap-3 rounded-xl px-5 py-3.5 shadow-xl ${
-            notification.type === "error"
-              ? "bg-red-600 text-white"
-              : "bg-emerald-600 text-white"
-          }`}
-        >
-          {notification.type === "error" ? (
-            <XCircle size={19} />
-          ) : (
-            <CheckCircle size={19} />
-          )}
-
-          <p className="text-sm font-medium">{notification.message}</p>
-
-          <button
-            onClick={() => setNotification({ message: "", type: "" })}
-            aria-label="Close notification"
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
+      <ToastNotice
+        message={notification.message}
+        type={notification.type || "info"}
+        onClose={() => setNotification({ message: "", type: "" })}
+      />
 
       <PageHeader
         eyebrow="Time Off & Leave"
@@ -597,7 +587,7 @@ const LeaveManagement = () => {
 
       {/* Professional View Details Modal */}
       {selectedLeave && actionType === "VIEW" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5">
+        <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5">
           <div className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl">
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 bg-white px-5 py-4 sm:px-7">
@@ -816,7 +806,7 @@ const LeaveManagement = () => {
       {/* Approve / Reject Modal */}
       {selectedLeave &&
         (actionType === "APPROVE" || actionType === "REJECT") && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
             <div className="w-full max-w-md overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl">
               <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
                 <h2 className="text-lg font-semibold tracking-tight text-slate-900">

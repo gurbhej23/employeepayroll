@@ -1028,6 +1028,123 @@ const getMyEmployeeProfile = async (req, res) => {
     }
 };
 
+const updateMyEmployeeProfile = async (req, res) => {
+    try {
+        const allowedFields = new Set([
+            "firstName",
+            "middleName",
+            "lastName",
+            "phone"
+        ]);
+        const submittedFields = Object.keys(req.body || {});
+
+        if (
+            submittedFields.length === 0 ||
+            submittedFields.some((field) => !allowedFields.has(field))
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Only your name and phone number can be updated here."
+            });
+        }
+
+        const { firstName, middleName = "", lastName, phone = "" } = req.body;
+
+        if (
+            typeof firstName !== "string" ||
+            typeof middleName !== "string" ||
+            typeof lastName !== "string" ||
+            typeof phone !== "string" ||
+            !firstName.trim() ||
+            !lastName.trim()
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "First and last name are required."
+            });
+        }
+
+        if (
+            firstName.trim().length > 80 ||
+            middleName.trim().length > 80 ||
+            lastName.trim().length > 80 ||
+            phone.trim().length > 32
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Name or phone number exceeds the allowed length."
+            });
+        }
+
+        const user = await User.findById(req.user.userId);
+
+        if (!user || !user.employeeId) {
+            return res.status(403).json({
+                success: false,
+                message: "Employee profile is not linked to your account."
+            });
+        }
+
+        const employee = await Employee.findOne({
+            _id: user.employeeId,
+            approvalStatus: "APPROVED",
+            isDeleted: false
+        });
+
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: "Employee profile not found."
+            });
+        }
+
+        employee.personalInfo.firstName = firstName.trim();
+        employee.personalInfo.middleName = middleName.trim() || null;
+        employee.personalInfo.lastName = lastName.trim();
+        employee.personalInfo.phone = phone.trim() || null;
+        await employee.save();
+
+        user.fullName = [
+            employee.personalInfo.firstName,
+            employee.personalInfo.middleName,
+            employee.personalInfo.lastName
+        ]
+            .filter(Boolean)
+            .join(" ");
+        await user.save();
+
+        const updatedEmployee = await Employee.findById(employee._id)
+            .populate("employmentInfo.departmentId", "departmentName code")
+            .populate({
+                path: "employmentInfo.reportingManagerId",
+                select: "personalInfo employmentInfo.employeeCode"
+            });
+
+        return res.status(200).json({
+            success: true,
+            message: "Your profile was updated successfully.",
+            employee: updatedEmployee,
+            user: {
+                fullName: user.fullName
+            }
+        });
+    } catch (error) {
+        console.error("Update My Employee Profile Error:", error);
+
+        if (error.name === "ValidationError" || error.name === "CastError") {
+            return res.status(400).json({
+                success: false,
+                message: error.message
+            });
+        }
+
+        return res.status(500).json({
+            success: false,
+            message: "Unable to update your profile."
+        });
+    }
+};
+
 // ==================================
 // EXPORT CONTROLLERS
 // ==================================
@@ -1037,6 +1154,7 @@ module.exports = {
     getAllEmployees,
     getEmployeeById,
     getMyEmployeeProfile,
+    updateMyEmployeeProfile,
     updateEmployee,
     deleteEmployee,
     restoreEmployee,

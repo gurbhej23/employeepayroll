@@ -15,6 +15,8 @@ import {
   Building2,
   Globe,
   Flag,
+  ChevronRight,
+  ChevronLeft,
 } from "lucide-react";
 
 import api from "../../services/api";
@@ -33,6 +35,7 @@ import PageHeader, { PageHeaderAction } from "../../components/ui/PageHeader";
 // --------------------------------------
 
 const HOLIDAY_TYPES = ["PUBLIC", "NATIONAL", "FESTIVAL", "COMPANY"];
+const PAGE_SIZE = 10;
 
 const TYPE_STYLES = {
   PUBLIC: "bg-blue-50 text-blue-700 border-blue-200",
@@ -210,10 +213,9 @@ const Holidays = () => {
     description: "",
   });
 
-  // --------------------------------------
-  // AUTH HEADERS
-  // --------------------------------------
+  const [page, setPage] = useState(1);
 
+  // AUTH HEADERS
   const headers = useMemo(
     () => ({
       Authorization: `Bearer ${accessToken}`,
@@ -221,24 +223,14 @@ const Holidays = () => {
     [accessToken],
   );
 
-  // --------------------------------------
   // TOAST
-  // --------------------------------------
-
-  const showMessage = (message, type = "success") => {
-    setToast({
-      show: true,
-      message,
-      type,
-    });
+  const showMessage = useCallback((message, type = "success") => {
+    setToast({ show: true, message, type });
 
     window.setTimeout(() => {
-      setToast((previous) => ({
-        ...previous,
-        show: false,
-      }));
+      setToast((previous) => ({ ...previous, show: false }));
     }, 3500);
-  };
+  }, []);
 
   // --------------------------------------
   // FETCH HOLIDAYS
@@ -340,6 +332,18 @@ const Holidays = () => {
 
     return result;
   }, [holidays, search, typeFilter, dateFilter, sortOrder]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredHolidays.length / PAGE_SIZE),
+  );
+  const currentPage = Math.min(page, totalPages);
+  const startIndex = (currentPage - 1) * PAGE_SIZE;
+
+  const paginatedHolidays = filteredHolidays.slice(
+    startIndex,
+    startIndex + PAGE_SIZE,
+  );
 
   // --------------------------------------
   // OPEN ADD MODAL
@@ -486,6 +490,7 @@ const Holidays = () => {
     setTypeFilter("ALL");
     setDateFilter("ALL");
     setSortOrder("ASC");
+    setPage(1);
   };
 
   // --------------------------------------
@@ -604,7 +609,7 @@ const Holidays = () => {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3">
+            <div className="flex flex-col sm:flex-row gap-3"> 
               {/* SEARCH */}
               <div className="relative">
                 <Search
@@ -616,7 +621,10 @@ const Holidays = () => {
                   type="text"
                   placeholder="Search holidays..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
                   className="w-full sm:w-60 pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                 />
               </div>
@@ -625,11 +633,17 @@ const Holidays = () => {
               <Select
                 ariaLabel="Filter holidays by type"
                 value={typeFilter}
-                onChange={setTypeFilter}
+                onChange={(value) => {
+                  setTypeFilter(value);
+                  setPage(1);
+                }}
                 className="w-full sm:w-44"
                 options={[
                   { value: "ALL", label: "All Types" },
-                  ...HOLIDAY_TYPES.map((type) => ({ value: type, label: type })),
+                  ...HOLIDAY_TYPES.map((type) => ({
+                    value: type,
+                    label: type,
+                  })),
                 ]}
               />
 
@@ -637,7 +651,10 @@ const Holidays = () => {
               <Select
                 ariaLabel="Filter holidays by date"
                 value={dateFilter}
-                onChange={setDateFilter}
+                onChange={(value) => {
+                  setDateFilter(value);
+                  setPage(1);
+                }}
                 className="w-full sm:w-40"
                 options={[
                   { value: "ALL", label: "All Dates" },
@@ -727,17 +744,13 @@ const Holidays = () => {
                   </td>
                 </tr>
               ) : (
-                filteredHolidays.map((holiday) => (
+                paginatedHolidays.map((holiday) => (
                   <tr
                     key={holiday._id}
                     className="hover:bg-slate-50/80 transition-colors"
                   >
                     <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-600">
-                          <CalendarDays size={19} />
-                        </div>
-
+                      <div className="flex items-center gap-3 justify-center">
                         <div>
                           <p className="text-sm font-semibold text-slate-800">
                             {holiday.name}
@@ -807,17 +820,37 @@ const Holidays = () => {
             </tbody>
           </table>
         </div>
-
-        {/* TABLE FOOTER */}
-        {!loading && holidays.length > 0 && (
-          <div className="px-6 py-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <p className="text-xs text-slate-500">
-              Holiday records are managed by the Admin.
+        {!loading && filteredHolidays.length > PAGE_SIZE && (
+          <div className="flex flex-col justify-between gap-3 border-t border-slate-200 px-6 py-4 sm:flex-row sm:items-center">
+            <p className="text-sm text-slate-500">
+              Showing {startIndex + 1}–
+              {Math.min(startIndex + PAGE_SIZE, filteredHolidays.length)} of{" "}
+              {filteredHolidays.length} filtered holidays
             </p>
 
-            <p className="text-xs font-medium text-slate-600">
-              {filteredHolidays.length} records displayed
-            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronLeft />
+              </button>
+
+              <span className="text-sm text-slate-600">
+                Page {currentPage} of {totalPages}
+              </span>
+
+              <button
+                type="button"
+                onClick={() => setPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -997,14 +1030,20 @@ const Holidays = () => {
 
               <dl className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 px-3.5 py-3">
-                  <dt className="text-xs font-medium text-slate-500">Holiday Date</dt>
+                  <dt className="text-xs font-medium text-slate-500">
+                    Holiday Date
+                  </dt>
                   <dd className="mt-1 text-sm font-semibold text-slate-800">
                     {formatDate(selectedHoliday.date)}
                   </dd>
                 </div>
                 <div className="rounded-xl border border-slate-200 px-3.5 py-3">
-                  <dt className="text-xs font-medium text-slate-500">Date Category</dt>
-                  <dd className="mt-1"><DateBadge date={selectedHoliday.date} /></dd>
+                  <dt className="text-xs font-medium text-slate-500">
+                    Date Category
+                  </dt>
+                  <dd className="mt-1">
+                    <DateBadge date={selectedHoliday.date} />
+                  </dd>
                 </div>
               </dl>
 

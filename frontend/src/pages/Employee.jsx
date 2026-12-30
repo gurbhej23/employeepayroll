@@ -68,6 +68,16 @@ const Employees = () => {
   const [showDeleted, setShowDeleted] = useState(false);
   const [search, setSearch] = useState("");
 
+  // SERVER-SIDE PAGINATION
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    limit: 5,
+    totalEmployees: 0,
+    totalPages: 0,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+
   const [showModal, setShowModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showViewModal, setShowViewModal] = useState(false);
@@ -106,8 +116,7 @@ const Employees = () => {
     [accessToken],
   );
 
-  // ---------------- NOTIFICATION ----------------
-
+  // NOTIFICATION
   const showNotification = useCallback((type, message) => {
     setNotification({ type, message });
 
@@ -116,8 +125,7 @@ const Employees = () => {
     }, 3500);
   }, []);
 
-  // ---------------- EMPLOYEE NAME ----------------
-
+  // EMPLOYEE NAME
   const getEmployeeName = (employee) => {
     const personal = employee?.personalInfo || {};
 
@@ -128,8 +136,7 @@ const Employees = () => {
     );
   };
 
-  // ---------------- DEPARTMENT NAME ----------------
-
+  // DEPARTMENT HELPERS
   const resolveDepartment = (department) => {
     if (!department) return null;
     if (typeof department === "object") return department;
@@ -167,60 +174,88 @@ const Employees = () => {
     return department;
   };
 
-  // ---------------- FETCH EMPLOYEES ----------------
+  // FETCH EMPLOYEES WITH PAGINATION
+  const fetchEmployees = useCallback(
+    async (page = 1) => {
+      setPageLoading(true);
 
-  const fetchEmployees = useCallback(async () => {
-    try {
-      const [response, departmentResponse] = await Promise.all([
-        api.get("/employees", authConfig),
-        api.get("/departments?limit=100", authConfig).catch((error) => {
-          console.error("Fetch departments for employee table error:", error);
-          return null;
-        }),
-      ]);
+      try {
+        const [response, departmentResponse] = await Promise.all([
+          api.get(`/employees?page=${page}&limit=5`, authConfig),
+          api.get("/departments?limit=100", authConfig).catch((error) => {
+            console.error("Fetch departments error:", error);
+            return null;
+          }),
+        ]);
 
-      if (departmentResponse) {
-        setDepartments(departmentResponse.data.departments || []);
+        if (departmentResponse) {
+          setDepartments(departmentResponse.data.departments || []);
+        }
+
+        // Supports both new and old API response structures.
+        const employees = Array.isArray(response.data.data)
+          ? response.data.data
+          : Array.isArray(response.data.employees)
+            ? response.data.employees
+            : [];
+
+        const paginationData = response.data.pagination || response.data;
+
+        const totalEmployees =
+          paginationData.totalEmployees ??
+          response.data.totalEmployees ??
+          employees.length;
+
+        const totalPages =
+          paginationData.totalPages ??
+          response.data.totalPages ??
+          (totalEmployees > 0 ? Math.ceil(totalEmployees / 5) : 0);
+
+        const nextPagination = {
+          currentPage: paginationData.currentPage ?? page,
+          limit: paginationData.limit ?? 5,
+          totalEmployees,
+          totalPages,
+          hasNextPage: paginationData.hasNextPage ?? page < totalPages,
+          hasPrevPage: paginationData.hasPrevPage ?? page > 1,
+        };
+
+        setEmployeeList(employees);
+        setPagination(nextPagination);
+
+        setStats((previous) => ({
+          ...previous,
+          totalEmployees,
+          activeEmployees: employees.filter(
+            (employee) =>
+              employee.employmentInfo?.employmentStatus === "ACTIVE",
+          ).length,
+          inactiveEmployees: employees.filter(
+            (employee) =>
+              employee.employmentInfo?.employmentStatus === "INACTIVE",
+          ).length,
+        }));
+      } catch (error) {
+        console.error("Fetch employees error:", error);
+
+        showNotification(
+          "error",
+          error.response?.data?.message || "Failed to fetch employees.",
+        );
+      } finally {
+        setPageLoading(false);
       }
+    },
+    [authConfig, showNotification],
+  );
 
-      const employees = response.data.employees || [];
-
-      setEmployeeList(employees);
-
-      setStats((previous) => ({
-        ...previous,
-        totalEmployees: response.data.totalEmployees ?? employees.length,
-
-        activeEmployees: employees.filter(
-          (employee) => employee.employmentInfo?.employmentStatus === "ACTIVE",
-        ).length,
-
-        inactiveEmployees: employees.filter(
-          (employee) =>
-            employee.employmentInfo?.employmentStatus === "INACTIVE",
-        ).length,
-      }));
-    } catch (error) {
-      console.error("Fetch employees error:", error);
-
-      showNotification(
-        "error",
-        error.response?.data?.message || "Failed to fetch employees.",
-      );
-    } finally {
-      setPageLoading(false);
-    }
-  }, [authConfig, setDepartments, setEmployeeList, setStats, showNotification]);
-
-  // ---------------- FETCH PENDING EMPLOYEES ----------------
-
+  // FETCH PENDING EMPLOYEES
   const fetchPendingEmployees = useCallback(async () => {
     try {
       const response = await api.get("/employees/pending", authConfig);
 
-      const pendingCount =
-        response.data.count ?? response.data.employees?.length ?? 0;
       const employees = response.data.employees || [];
+      const pendingCount = response.data.count ?? employees.length;
 
       setPendingEmployees(employees);
 
@@ -233,12 +268,10 @@ const Employees = () => {
     }
   }, [authConfig]);
 
-  // ---------------- FETCH DELETED EMPLOYEES ----------------
-
+  // FETCH DELETED EMPLOYEES
   const fetchDeletedEmployees = async () => {
     try {
       const response = await api.get("/employees/deleted", authConfig);
-
       setDeletedEmployees(response.data.employees || []);
     } catch (error) {
       console.error("Fetch deleted employees error:", error);
@@ -250,25 +283,24 @@ const Employees = () => {
     }
   };
 
+  // REFRESH EMPLOYEES
   const refreshEmployees = async () => {
-    setPageLoading(true);
-    await fetchEmployees();
+    await fetchEmployees(pagination.currentPage);
   };
 
-  // ---------------- INITIAL LOAD ----------------
-
+  // INITIAL LOAD
   useEffect(() => {
     if (!accessToken) return;
+
     const loadData = async () => {
-      await fetchEmployees();
+      await fetchEmployees(1);
       await fetchPendingEmployees();
     };
 
     void loadData();
   }, [accessToken, fetchEmployees, fetchPendingEmployees]);
 
-  // ---------------- ADD EMPLOYEE ----------------
-
+  // ADD EMPLOYEE
   const handleAddEmployee = async (e) => {
     e.preventDefault();
 
@@ -279,7 +311,6 @@ const Employees = () => {
         personalInfo: {
           ...formData.personalInfo,
         },
-
         employmentInfo: {
           ...formData.employmentInfo,
           departmentId: formData.employmentInfo.departmentId || undefined,
@@ -291,7 +322,7 @@ const Employees = () => {
       setShowModal(false);
       setFormData(initialFormData);
 
-      await Promise.all([refreshEmployees(), fetchPendingEmployees()]);
+      await Promise.all([fetchEmployees(1), fetchPendingEmployees()]);
 
       showNotification(
         "success",
@@ -309,15 +340,13 @@ const Employees = () => {
     }
   };
 
-  // ---------------- VIEW EMPLOYEE ----------------
-
+  // VIEW EMPLOYEE
   const handleViewEmployee = (employee) => {
     setSelectedEmployee(employee);
     setShowViewModal(true);
   };
 
-  // ---------------- EDIT EMPLOYEE ----------------
-
+  // EDIT EMPLOYEE
   const handleEditEmployee = (employee) => {
     setSelectedEmployee(employee);
 
@@ -332,7 +361,6 @@ const Employees = () => {
         workEmail: personal.workEmail || "",
         phone: personal.phone || "",
       },
-
       employmentInfo: {
         employeeCode: employment.employeeCode || "",
         departmentId: getDepartmentId(employment.departmentId),
@@ -348,8 +376,7 @@ const Employees = () => {
     setShowEditModal(true);
   };
 
-  // ---------------- UPDATE EMPLOYEE ----------------
-
+  // UPDATE EMPLOYEE
   const handleUpdateEmployee = async (e) => {
     e.preventDefault();
 
@@ -362,7 +389,6 @@ const Employees = () => {
         personalInfo: {
           ...editFormData.personalInfo,
         },
-
         employmentInfo: {
           ...editFormData.employmentInfo,
           departmentId: editFormData.employmentInfo.departmentId || undefined,
@@ -389,8 +415,7 @@ const Employees = () => {
     }
   };
 
-  // ---------------- UPLOAD PROFILE IMAGE ----------------
-
+  // UPLOAD PROFILE IMAGE
   const handleProfileImageChange = async (e, employeeId) => {
     const file = e.target.files?.[0];
 
@@ -408,20 +433,15 @@ const Employees = () => {
       return;
     }
 
-    const formData = new FormData();
-
-    // IMPORTANT: Field name must be profileImage
-    formData.append("profileImage", file);
-
-    console.log("Selected file:", file);
-    console.log("FormData file:", formData.get("profileImage"));
+    const imageFormData = new FormData();
+    imageFormData.append("profileImage", file);
 
     try {
       setProfileImageLoading(true);
 
       const response = await api.patch(
         `/employees/${employeeId}/profile-image`,
-        formData,
+        imageFormData,
         authConfig,
       );
 
@@ -430,13 +450,12 @@ const Employees = () => {
           setSelectedEmployee(response.data.employee);
         }
 
-        await fetchEmployees();
+        await refreshEmployees();
 
         showNotification("success", "Profile picture uploaded successfully.");
       }
     } catch (error) {
       console.error("Profile image upload error:", error);
-      console.log("BACKEND MESSAGE:", error.response?.data);
 
       showNotification(
         "error",
@@ -447,8 +466,8 @@ const Employees = () => {
       e.target.value = "";
     }
   };
-  // ---------------- DELETE EMPLOYEE ----------------
 
+  // DELETE EMPLOYEE
   const handleDeleteEmployee = async () => {
     if (!deleteTarget?._id) return;
 
@@ -474,8 +493,7 @@ const Employees = () => {
     }
   };
 
-  // ---------------- RESTORE EMPLOYEE ----------------
-
+  // RESTORE EMPLOYEE
   const handleRestoreEmployee = async () => {
     if (!restoreTarget?._id) return;
 
@@ -505,8 +523,7 @@ const Employees = () => {
     }
   };
 
-  // ---------------- TOGGLE DELETED EMPLOYEES ----------------
-
+  // TOGGLE DELETED EMPLOYEES
   const handleToggleDeleted = async () => {
     if (!showDeleted) {
       await fetchDeletedEmployees();
@@ -516,16 +533,12 @@ const Employees = () => {
     setSearch("");
   };
 
-  // ---------------- SEARCH ----------------
-
+  // SEARCH FILTERS
   const filteredEmployees = useMemo(() => {
     return employeeList.filter((employee) => {
       const name = getEmployeeName(employee).toLowerCase();
-
       const code = (employee.employmentInfo?.employeeCode || "").toLowerCase();
-
       const email = (employee.personalInfo?.workEmail || "").toLowerCase();
-
       const query = search.toLowerCase();
 
       return (
@@ -537,11 +550,8 @@ const Employees = () => {
   const filteredDeletedEmployees = useMemo(() => {
     return deletedEmployees.filter((employee) => {
       const name = getEmployeeName(employee).toLowerCase();
-
       const code = (employee.employmentInfo?.employeeCode || "").toLowerCase();
-
       const email = (employee.personalInfo?.workEmail || "").toLowerCase();
-
       const query = search.toLowerCase();
 
       return (
@@ -563,8 +573,7 @@ const Employees = () => {
     });
   }, [pendingEmployees, search]);
 
-  // ---------------- REFRESH ----------------
-
+  // REFRESH BUTTON
   const handleRefresh = async () => {
     await Promise.all([refreshEmployees(), fetchPendingEmployees()]);
 
@@ -576,7 +585,7 @@ const Employees = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 ">
+    <div className="min-h-screen bg-slate-50">
       <PageHeader
         className="mb-5"
         eyebrow="People & Workforce"
@@ -592,12 +601,14 @@ const Employees = () => {
             <PageHeaderAction icon={RefreshCw} onClick={handleRefresh}>
               Refresh
             </PageHeaderAction>
+
             <PageHeaderAction
               icon={showDeleted ? ArrowLeft : Trash2}
               onClick={handleToggleDeleted}
             >
               {showDeleted ? "Back to Employees" : "Deleted Employees"}
             </PageHeaderAction>
+
             {!showDeleted && (
               <PageHeaderAction
                 icon={Plus}
@@ -612,7 +623,6 @@ const Employees = () => {
       />
 
       {/* STATISTICS */}
-
       {!showDeleted && (
         <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
@@ -654,10 +664,8 @@ const Employees = () => {
       )}
 
       {/* EMPLOYEE DIRECTORY */}
-
       <Card className="overflow-hidden">
         {/* TABLE HEADER */}
-
         <div className="flex flex-col gap-4 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
@@ -688,7 +696,6 @@ const Employees = () => {
         </div>
 
         {/* TABLE */}
-
         <div className="overflow-x-auto">
           {pageLoading && !showDeleted ? (
             <div className="flex min-h-64 flex-col items-center justify-center gap-3">
@@ -702,23 +709,18 @@ const Employees = () => {
                   <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Employee
                   </th>
-
                   <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Employee Code
                   </th>
-
                   <th className="px-6 py-4 text-center text-xs font-bold uppercase tracking-wider text-slate-500">
                     Department / Code
                   </th>
-
                   <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Designation
                   </th>
-
                   <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-slate-500">
                     Status
                   </th>
-
                   <th className="px-6 py-4 text-center text-xs font-bold uppercase tracking-wider text-slate-500">
                     Actions
                   </th>
@@ -732,7 +734,6 @@ const Employees = () => {
                 ).map((employee) => {
                   const personal = employee.personalInfo || {};
                   const employment = employee.employmentInfo || {};
-
                   const status = employment.employmentStatus || "UNKNOWN";
 
                   return (
@@ -740,10 +741,8 @@ const Employees = () => {
                       key={employee._id}
                       className="transition hover:bg-slate-50/80"
                     >
-                      {/* EMPLOYEE */}
-
                       <td className="px-6 py-4">
-                        <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center gap-3">
                           <EmployeeAvatar
                             employee={employee}
                             name={getEmployeeName(employee)}
@@ -764,21 +763,18 @@ const Employees = () => {
                         </div>
                       </td>
 
-                      {/* EMPLOYEE CODE */}
-
                       <td className="px-6 py-4">
                         <span className="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700">
                           {employment.employeeCode || "N/A"}
                         </span>
                       </td>
 
-                      {/* DEPARTMENT */}
-
                       <td className="px-6 py-4 text-center text-sm text-slate-600">
                         <div className="flex flex-col items-center gap-1">
                           <span className="font-medium text-slate-700">
                             {getDepartmentName(employment.departmentId)}
                           </span>
+
                           {getDepartmentCode(employment.departmentId) && (
                             <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-indigo-700 tabular-nums">
                               {getDepartmentCode(employment.departmentId)}
@@ -787,13 +783,9 @@ const Employees = () => {
                         </div>
                       </td>
 
-                      {/* DESIGNATION */}
-
                       <td className="px-6 py-4 text-sm text-slate-600">
                         {employment.designation || "N/A"}
                       </td>
-
-                      {/* STATUS */}
 
                       <td className="px-6 py-4">
                         {showDeleted ? (
@@ -802,8 +794,6 @@ const Employees = () => {
                           <StatusBadge status={status} />
                         )}
                       </td>
-
-                      {/* ACTIONS */}
 
                       <td className="px-6 py-4">
                         <div className="flex items-center justify-center gap-2">
@@ -850,7 +840,6 @@ const Employees = () => {
           )}
 
           {/* EMPTY STATE */}
-
           {!pageLoading &&
             (showDeleted
               ? filteredDeletedEmployees.length === 0
@@ -887,19 +876,47 @@ const Employees = () => {
             )}
         </div>
 
-        {/* TABLE FOOTER */}
-
-        <div className="border-t border-slate-200 bg-slate-50 px-6 py-4">
+        {/* PAGINATION FOOTER */}
+        <div className="flex flex-col gap-3 border-t border-slate-200 bg-slate-50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs font-medium text-slate-500">
-            Showing{" "}
-            {showDeleted
-              ? filteredDeletedEmployees.length
-              : filteredEmployees.length}{" "}
-            {showDeleted ? "deleted employees" : "employees"}
+            {showDeleted ? (
+              <>Showing {filteredDeletedEmployees.length} deleted employees</>
+            ) : (
+              <>
+                Page {pagination.currentPage} of {pagination.totalPages || 1}
+                {" · "}Total employees: {pagination.totalEmployees}
+                {" · "}Showing {employeeList.length} on this page
+              </>
+            )}
           </p>
+
+          {!showDeleted && (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!pagination.hasPrevPage || pageLoading}
+                onClick={() => fetchEmployees(pagination.currentPage - 1)}
+              >
+                Previous
+              </Button>
+
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={!pagination.hasNextPage || pageLoading}
+                onClick={() => fetchEmployees(pagination.currentPage + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          )}
         </div>
       </Card>
 
+      {/* PENDING ADMIN APPROVAL */}
       {!showDeleted && (
         <Card as="section" className="mt-6 overflow-hidden border-amber-200">
           <div className="flex flex-col gap-3 border-b border-amber-100 bg-amber-50/70 p-5 sm:flex-row sm:items-center sm:justify-between">
@@ -908,10 +925,12 @@ const Employees = () => {
                 <Clock size={19} className="text-amber-600" />
                 Pending Admin Approval
               </h2>
+
               <p className="mt-1 text-sm text-slate-600">
                 Employees added by HR appear here until an Admin approves them.
               </p>
             </div>
+
             <span className="inline-flex w-fit items-center rounded-full bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-800">
               {pendingEmployees.length} pending
             </span>
@@ -939,6 +958,7 @@ const Employees = () => {
                     </th>
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-slate-100">
                   {filteredPendingEmployees.map((employee) => {
                     const employment = employee.employmentInfo || {};
@@ -956,15 +976,19 @@ const Employees = () => {
                             {employee.personalInfo?.workEmail || "No email"}
                           </p>
                         </td>
+
                         <td className="px-6 py-4 text-sm font-medium text-slate-700">
                           {employment.employeeCode || "--"}
                         </td>
+
                         <td className="px-6 py-4 text-sm text-slate-600">
                           {getDepartmentName(employment.departmentId)}
                         </td>
+
                         <td className="px-6 py-4 text-sm text-slate-600">
                           {employment.designation || "--"}
                         </td>
+
                         <td className="px-6 py-4">
                           <StatusBadge status={employee.approvalStatus} />
                         </td>
@@ -987,7 +1011,6 @@ const Employees = () => {
       )}
 
       {/* ADD EMPLOYEE MODAL */}
-
       {showModal && (
         <EmployeeFormModal
           title="Add New Employee"
@@ -1006,7 +1029,6 @@ const Employees = () => {
       )}
 
       {/* EDIT EMPLOYEE MODAL */}
-
       {showEditModal && (
         <EmployeeFormModal
           title="Edit Employee"
@@ -1029,7 +1051,6 @@ const Employees = () => {
       )}
 
       {/* VIEW EMPLOYEE MODAL */}
-
       {showViewModal && selectedEmployee && (
         <ViewEmployeeModal
           employee={selectedEmployee}
@@ -1041,7 +1062,6 @@ const Employees = () => {
       )}
 
       {/* DELETE CONFIRMATION */}
-
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete Employee?"
@@ -1061,7 +1081,6 @@ const Employees = () => {
       />
 
       {/* RESTORE CONFIRMATION */}
-
       <ConfirmDialog
         open={Boolean(restoreTarget)}
         title="Restore Employee?"
@@ -1082,7 +1101,6 @@ const Employees = () => {
       />
 
       {/* NOTIFICATION */}
-
       <ToastNotice
         message={notification?.message}
         type={notification?.type}
@@ -1092,12 +1110,13 @@ const Employees = () => {
   );
 };
 
-// ======================================================
 // ACTION BUTTON
-// ======================================================
-
 const ActionButton = ({ title, onClick, icon, color }) => {
-  const actionByColor = { blue: "view", amber: "edit", red: "delete" };
+  const actionByColor = {
+    blue: "view",
+    amber: "edit",
+    red: "delete",
+  };
 
   return (
     <IconButton
@@ -1111,10 +1130,7 @@ const ActionButton = ({ title, onClick, icon, color }) => {
   );
 };
 
-// ======================================================
 // EMPLOYEE FORM MODAL
-// ======================================================
-
 const EmployeeFormModal = ({
   title,
   description,
@@ -1132,6 +1148,7 @@ const EmployeeFormModal = ({
 }) => {
   const personal = formData.personalInfo || {};
   const employment = formData.employmentInfo || {};
+
   const employeeName = [
     personal.firstName,
     personal.middleName,
@@ -1143,6 +1160,7 @@ const EmployeeFormModal = ({
   const statusLabel = (employment.employmentStatus || "ACTIVE")
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
   const isActive =
     (employment.employmentStatus || "ACTIVE").toUpperCase() === "ACTIVE";
 
@@ -1160,11 +1178,9 @@ const EmployeeFormModal = ({
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
       <div className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         {/* MODAL HEADER */}
-
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
           <div>
             <h2 className="text-xl font-bold text-slate-900">{title}</h2>
-
             <p className="mt-1 text-sm text-slate-500">{description}</p>
           </div>
 
@@ -1178,10 +1194,11 @@ const EmployeeFormModal = ({
         </div>
 
         {/* FORM */}
-
         <form onSubmit={onSubmit}>
           <div
-            className={`max-h-[70vh] overflow-y-auto p-6 ${isEdit ? "space-y-5" : "space-y-7"}`}
+            className={`max-h-[70vh] overflow-y-auto p-6 ${
+              isEdit ? "space-y-5" : "space-y-7"
+            }`}
           >
             {isEdit && (
               <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5">
@@ -1214,19 +1231,28 @@ const EmployeeFormModal = ({
                     />
                   </label>
                 </div>
+
                 <div className="min-w-0">
                   <p className="truncate text-base font-semibold text-slate-900">
                     {employeeName || "Employee"}
                   </p>
+
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-medium text-slate-600">
                       {employment.employeeCode || "No employee code"}
                     </span>
+
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${isActive ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600"}`}
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                        isActive
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-slate-200 text-slate-600"
+                      }`}
                     >
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${isActive ? "bg-emerald-500" : "bg-slate-400"}`}
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isActive ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
                       />
                       {statusLabel}
                     </span>
@@ -1236,10 +1262,11 @@ const EmployeeFormModal = ({
             )}
 
             {/* PERSONAL INFORMATION */}
-
             <div>
               <div
-                className={`mb-4 flex items-center ${isEdit ? "gap-2" : "gap-3"}`}
+                className={`mb-4 flex items-center ${
+                  isEdit ? "gap-2" : "gap-3"
+                }`}
               >
                 {isEdit ? (
                   <User size={17} className="text-slate-500" />
@@ -1253,6 +1280,7 @@ const EmployeeFormModal = ({
                   <h3 className="font-semibold text-slate-900">
                     Personal Information
                   </h3>
+
                   {!isEdit && (
                     <p className="text-xs text-slate-500">
                       Basic employee details
@@ -1262,7 +1290,9 @@ const EmployeeFormModal = ({
               </div>
 
               <div
-                className={`grid grid-cols-1 gap-x-4 gap-y-3.5 ${isEdit ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+                className={`grid grid-cols-1 gap-x-4 gap-y-3.5 ${
+                  isEdit ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                }`}
               >
                 <FormField
                   label="First Name"
@@ -1324,10 +1354,11 @@ const EmployeeFormModal = ({
             <div className="border-t border-slate-100" />
 
             {/* EMPLOYMENT INFORMATION */}
-
             <div>
               <div
-                className={`mb-4 flex items-center ${isEdit ? "gap-2" : "gap-3"}`}
+                className={`mb-4 flex items-center ${
+                  isEdit ? "gap-2" : "gap-3"
+                }`}
               >
                 {isEdit ? (
                   <BriefcaseBusiness size={17} className="text-slate-500" />
@@ -1341,6 +1372,7 @@ const EmployeeFormModal = ({
                   <h3 className="font-semibold text-slate-900">
                     Employment Information
                   </h3>
+
                   {!isEdit && (
                     <p className="text-xs text-slate-500">
                       Employee job and department details
@@ -1350,7 +1382,9 @@ const EmployeeFormModal = ({
               </div>
 
               <div
-                className={`grid grid-cols-1 gap-x-4 gap-y-3.5 ${isEdit ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+                className={`grid grid-cols-1 gap-x-4 gap-y-3.5 ${
+                  isEdit ? "sm:grid-cols-3" : "sm:grid-cols-2"
+                }`}
               >
                 <FormField
                   label="Employee Code"
@@ -1435,7 +1469,6 @@ const EmployeeFormModal = ({
           </div>
 
           {/* MODAL FOOTER */}
-
           <div className="flex flex-col-reverse gap-3 border-t border-slate-200 bg-white px-6 py-4 sm:flex-row sm:justify-end">
             <Button
               type="button"
@@ -1456,10 +1489,7 @@ const EmployeeFormModal = ({
   );
 };
 
-// ======================================================
 // FORM FIELD
-// ======================================================
-
 const FormField = ({
   label,
   value,
@@ -1474,7 +1504,9 @@ const FormField = ({
     <SharedFormField
       label={label}
       required={required}
-      labelClassName={`${compact ? "mb-1.5 text-xs font-medium" : "mb-2 text-sm font-semibold"} block text-slate-700`}
+      labelClassName={`${
+        compact ? "mb-1.5 text-xs font-medium" : "mb-2 text-sm font-semibold"
+      } block text-slate-700`}
     >
       {type === "date" ? (
         <DatePicker
@@ -1495,8 +1527,15 @@ const FormField = ({
             placeholder={placeholder}
             required={required}
             disabled={disabled}
-            className={`w-full border-slate-200 bg-white text-sm text-slate-800 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 ${compact ? `!min-h-9 h-9 !rounded-lg ${disabled ? "pl-2.5 pr-9" : "px-2.5"}` : "rounded-xl px-4 py-2.5"}`}
+            className={`w-full border-slate-200 bg-white text-sm text-slate-800 transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100 ${
+              compact
+                ? `!min-h-9 h-9 !rounded-lg ${
+                    disabled ? "pl-2.5 pr-9" : "px-2.5"
+                  }`
+                : "rounded-xl px-4 py-2.5"
+            }`}
           />
+
           {disabled && (
             <LockKeyhole
               size={15}
@@ -1510,15 +1549,14 @@ const FormField = ({
   );
 };
 
-// ======================================================
 // SELECT FIELD
-// ======================================================
-
 const SelectField = ({ label, value, onChange, options, compact = false }) => {
   return (
     <SharedFormField
       label={label}
-      labelClassName={`${compact ? "mb-1.5 text-xs font-medium" : "mb-2 text-sm font-semibold"} block text-slate-700`}
+      labelClassName={`${
+        compact ? "mb-1.5 text-xs font-medium" : "mb-2 text-sm font-semibold"
+      } block text-slate-700`}
     >
       <Select
         ariaLabel={label}
@@ -1533,10 +1571,7 @@ const SelectField = ({ label, value, onChange, options, compact = false }) => {
   );
 };
 
-// ======================================================
 // VIEW EMPLOYEE MODAL
-// ======================================================
-
 const ViewEmployeeModal = ({ employee, onClose }) => {
   const personal = employee.personalInfo || {};
   const employment = employee.employmentInfo || {};
@@ -1561,7 +1596,6 @@ const ViewEmployeeModal = ({ employee, onClose }) => {
     <div className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-slate-950/50 p-4 backdrop-blur-sm">
       <div className="my-auto w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-2xl">
         {/* HEADER */}
-
         <div className="flex items-start justify-between border-b border-slate-200 p-6">
           <div className="flex items-center gap-4">
             <EmployeeAvatar
@@ -1591,17 +1625,12 @@ const ViewEmployeeModal = ({ employee, onClose }) => {
         </div>
 
         {/* CONTENT */}
-
         <div className="max-h-[65vh] space-y-7 overflow-y-auto p-6">
           <DetailSection title="Personal Information" icon={User}>
             <DetailItem label="First Name" value={personal.firstName} />
-
             <DetailItem label="Middle Name" value={personal.middleName} />
-
             <DetailItem label="Last Name" value={personal.lastName} />
-
             <DetailItem label="Work Email" value={personal.workEmail} />
-
             <DetailItem label="Phone Number" value={personal.phone} />
           </DetailSection>
 
@@ -1642,7 +1671,6 @@ const ViewEmployeeModal = ({ employee, onClose }) => {
         </div>
 
         {/* FOOTER */}
-
         <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-6 py-4">
           <Button variant="secondary" onClick={onClose}>
             Close
@@ -1653,16 +1681,12 @@ const ViewEmployeeModal = ({ employee, onClose }) => {
   );
 };
 
-// ======================================================
 // DETAIL SECTION
-// ======================================================
-
 const DetailSection = ({ title, icon: Icon, children }) => {
   return (
     <div>
       <div className="mb-4 flex items-center gap-2">
         <Icon size={18} className="text-blue-600" />
-
         <h3 className="font-bold text-slate-900">{title}</h3>
       </div>
 
@@ -1673,10 +1697,7 @@ const DetailSection = ({ title, icon: Icon, children }) => {
   );
 };
 
-// ======================================================
 // DETAIL ITEM
-// ======================================================
-
 const DetailItem = ({ label, value }) => {
   return (
     <div>
@@ -1690,9 +1711,5 @@ const DetailItem = ({ label, value }) => {
     </div>
   );
 };
-
-// ======================================================
-// CONFIRMATION MODAL
-// ======================================================
 
 export default Employees;

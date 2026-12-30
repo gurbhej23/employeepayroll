@@ -147,7 +147,6 @@ const QuickLink = ({ title, description, icon: Icon, to, color }) => (
     to={to}
     className="group relative flex min-w-0 items-center gap-4 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 transition duration-200 hover:border-indigo-200 hover:bg-indigo-50/30 hover:shadow-md"
   >
-    <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-blue-500" />
     <div
       className={`shrink-0 rounded-xl p-3 transition group-hover:scale-105 ${withoutBackground(color)}`}
     >
@@ -566,7 +565,6 @@ const HrDashboard = () => {
 
       <section className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-blue-500" />
           <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
             <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
               <ClipboardList size={20} />
@@ -641,7 +639,6 @@ const HrDashboard = () => {
         </div>
 
         <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-1 bg-blue-500" />
           <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
             <div className="flex items-center gap-3">
               <div className="rounded-xl bg-amber-50 p-2.5 text-amber-600">

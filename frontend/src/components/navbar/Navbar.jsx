@@ -1,10 +1,7 @@
-import { useNavigate, NavLink } from "react-router-dom";
-import { 
-  LogOut, 
-} from "lucide-react";
+import { useLocation, useNavigate, NavLink } from "react-router-dom";
+import { LogOut } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-
-
+import { useEffect } from "react";
 
 const Navbar = ({ menuItems }) => {
   const { logout } = useAuth();
@@ -13,6 +10,19 @@ const Navbar = ({ menuItems }) => {
     logout();
     navigate("/");
   };
+
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const activeItem = [...menuItems]
+      .sort((a, b) => b.path.length === a.path.length)
+      .find(
+        (item) =>
+          pathname === item.path || pathname.startsWith(`${item.path}/`),
+      );
+    document.title = activeItem?.name || "PayrollPro";
+  }, [pathname, menuItems]);
+
   return (
     <>
       <div className="shrink-0">

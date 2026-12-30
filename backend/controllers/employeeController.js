@@ -118,32 +118,83 @@ const createEmployee = async (req, res) => {
 // ==================================
 
 
+
 const getAllEmployees = async (req, res) => {
     try {
-        const page = parseInt(req.query.page) || 1;
-        const limit = parseInt(req.query.limit) || 10;
+        // 1. Pagination
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const limit = Math.min(
+            100,
+            Math.max(1, parseInt(req.query.limit) || 10)
+        );
 
         const skip = (page - 1) * limit;
 
-            // Only fetch approved employees
+        // 2. Base filter
         const filter = {
             approvalStatus: "APPROVED",
             isDeleted: false
         };
 
-        const employees = await Employee.find(filter)
-            .populate("employmentInfo.departmentId", "departmentName code")
-            .skip(skip)
-            .limit(limit);
+        // 3. Dynamic filters using query parameters
+        const {
+            departmentId,
+            employmentStatus,
+            employmentType,
+            search
+        } = req.query;
 
-        const totalEmployees = await Employee.countDocuments(filter);
+        if (departmentId) {
+            filter["employmentInfo.departmentId"] = departmentId;
+        }
+
+        if (employmentStatus) {
+            filter["employmentInfo.employmentStatus"] = employmentStatus;
+        }
+
+        if (employmentType) {
+            filter["employmentInfo.employmentType"] = employmentType;
+        }
+
+        // 4. Search filter
+        if (search) {
+            filter.$or = [
+                { "personalInfo.firstName": { $regex: search, $options: "i" } },
+                { "personalInfo.lastName": { $regex: search, $options: "i" } },
+                { "personalInfo.workEmail": { $regex: search, $options: "i" } },
+                { "employmentInfo.employeeCode": { $regex: search, $options: "i" } }
+            ];
+        }
+
+        // 5. Fetch only required fields
+        const [employees, totalEmployees] = await Promise.all([
+            Employee.find(filter)
+                .select(
+                    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus"
+                )
+                .populate("employmentInfo.departmentId", "departmentName code")
+                .sort({ createdAt: -1, _id: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+
+            Employee.countDocuments(filter)
+        ]);
+
+        // 6. Pagination calculations
+        const totalPages = Math.ceil(totalEmployees / limit);
 
         return res.status(200).json({
             success: true,
-            currentPage: page,
-            totalPages: Math.ceil(totalEmployees / limit),
-            totalEmployees,
-            employees
+            data: employees,
+            pagination: {
+                currentPage: page,
+                limit,
+                totalEmployees,
+                totalPages,
+                hasNextPage: page < totalPages,
+                hasPrevPage: page > 1
+            }
         });
 
     } catch (error) {
@@ -153,6 +204,7 @@ const getAllEmployees = async (req, res) => {
         });
     }
 };
+
 
 
 // ==================================
@@ -339,37 +391,37 @@ const deleteEmployee = async (req, res) => {
 
 
 const restoreEmployee = async (req, res) => {
-  try {
-    const { id } = req.params;
+    try {
+        const { id } = req.params;
 
-    const employee = await Employee.findOne({
-      _id: id,
-      isDeleted: true
-    });
+        const employee = await Employee.findOne({
+            _id: id,
+            isDeleted: true
+        });
 
-    if (!employee) {
-      return res.status(404).json({
-        success: false,
-        message: "Deleted employee not found"
-      });
+        if (!employee) {
+            return res.status(404).json({
+                success: false,
+                message: "Deleted employee not found"
+            });
+        }
+
+        employee.isDeleted = false;
+
+        await employee.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Employee restored successfully",
+            employee
+        });
+
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message
+        });
     }
-
-    employee.isDeleted = false;
-
-    await employee.save();
-
-    return res.status(200).json({
-      success: true,
-      message: "Employee restored successfully",
-      employee
-    });
-
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: error.message
-    });
-  }
 };
 
 // ==================================

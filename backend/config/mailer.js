@@ -1,30 +1,26 @@
-const nodemailer = require('nodemailer')
-
-const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS
-    }
-});
+const sendGrid = require("@sendgrid/mail");
 
 const sendEmail = async ({ to, subject, html }) => {
-    try {
-        const info = await transporter.sendMail({
-            from: `"Payroll Management System" <${process.env.EMAIL_USER}>`,
-            to,
-            subject,
-            html
-        });
+    const apiKey = process.env.SENDGRID_API_KEY;
+    const from = process.env.EMAIL_FROM;
 
-        console.log("Email sent:", info.messageId);
-
-        return info;
-
-    } catch (error) {
-        console.error("Email sending failed:", error.message);
-        throw error;
+    if (!apiKey || !from) {
+        throw new Error("SendGrid email configuration is incomplete.");
     }
+
+    sendGrid.setApiKey(apiKey);
+    const [response] = await sendGrid.send({
+        to,
+        from,
+        subject,
+        html
+    });
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw new Error(`SendGrid rejected the email with status ${response.statusCode}.`);
+    }
+
+    return response;
 };
 
-module.exports = { sendEmail, transporter }
+module.exports = { sendEmail };

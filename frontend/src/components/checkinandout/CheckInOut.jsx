@@ -1,11 +1,15 @@
+import { useState } from "react";
 import { Link } from "react-router-dom"; 
-
 import EmployeeAvatar from "../EmployeeAvatar";
+import { DatePicker, ModalShell } from "../ui";
+import { getAttendanceMetrics } from "../../utils/attendanceMetrics";
+import {
+  formatStoredDate,
+  getDateKeyInTimezone,
+} from "../../utils/attendanceTimezone";
 import {
   RefreshCw,
-  CalendarDays,
   Users,
-  Calendar,
   Eye,
 } from "lucide-react";
 
@@ -25,38 +29,117 @@ const isLateAttendance = (record) =>
       Number(record?.lateMinutes || 0) > 0,
   );
 
+const formatTime = (date) => {
+  if (!date) return "--:--";
+
+  return new Date(date).toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const getStatusStyle = (status) => {
+  const styles = {
+    PRESENT: "bg-emerald-50 text-emerald-700",
+    LATE: "bg-red-50 text-red-600",
+    HALF_DAY: "bg-amber-50 text-amber-700",
+    ABSENT: "bg-red-50 text-red-600",
+    ON_LEAVE: "bg-blue-50 text-blue-700",
+    HOLIDAY: "bg-purple-50 text-purple-700",
+  };
+
+  return styles[status] || "bg-gray-100 text-gray-600";
+};
+
+function AttendanceDetailsModal({ record, onClose }) {
+  if (!record) return null;
+
+  const employee = record.employeeId;
+  const employeeName =
+    [employee?.personalInfo?.firstName, employee?.personalInfo?.lastName]
+      .filter(Boolean)
+      .join(" ") || "Employee";
+  const metrics = getAttendanceMetrics(record);
+  const department = employee?.employmentInfo?.departmentId;
+  const details = [
+    ["Attendance date", formatStoredDate(record.attendanceDate)],
+    ["Check-in", formatTime(record.checkIn)],
+    ["Check-out", formatTime(record.checkOut)],
+    ["Working hours", `${Number(metrics.workingHours).toFixed(2)} hrs`],
+    ["Overtime", `${Number(metrics.overtimeHours).toFixed(2)} hrs`],
+    ["Late minutes", `${Number(record.lateMinutes) || 0} min`],
+    ["Early leave", `${Number(record.earlyLeaveMinutes) || 0} min`],
+    ["Department", department?.departmentName || "Not recorded"],
+    ["Designation", employee?.employmentInfo?.designation || "Not recorded"],
+    [
+      "Attendance source",
+      record.attendanceSource?.replaceAll("_", " ") || "Not recorded",
+    ],
+    ["Recorded by", record.markedBy?.fullName || "Not recorded"],
+  ];
+
+  return (
+    <ModalShell
+      open
+      onClose={onClose}
+      title="Attendance details"
+      description={formatStoredDate(record.attendanceDate)}
+      eyebrow="Employee record"
+      size="lg"
+      bodyClassName="space-y-4 p-5 sm:p-6"
+    >
+      <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <EmployeeAvatar
+          employee={employee}
+          name={employeeName}
+          className="h-12 w-12 rounded-full text-sm"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-slate-900">{employeeName}</p>
+          <p className="mt-1 text-xs text-slate-500">
+            {employee?.employmentInfo?.employeeCode || "Employee ID unavailable"}
+          </p>
+        </div>
+        <span
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(record.status)}`}
+        >
+          {(record.status || "UNKNOWN").replaceAll("_", " ")}
+        </span>
+      </div>
+
+      <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {details.map(([label, value]) => (
+          <div key={label} className="rounded-lg border border-slate-100 bg-white px-3.5 py-3">
+            <dt className="text-xs font-medium text-slate-500">{label}</dt>
+            <dd className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      {record.remarks && (
+        <div className="rounded-xl border border-slate-100 bg-slate-50 px-4 py-3">
+          <p className="text-xs font-semibold text-slate-500">Remarks</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm text-slate-700">{record.remarks}</p>
+        </div>
+      )}
+    </ModalShell>
+  );
+}
+
 export function ClockInOut({
   activeEmployeeCount = 0,
   attendanceRecords = [],
+  selectedDate = "",
+  onDateChange,
   loading = false,
   error = "",
   onRefresh,
 }) {
+  const [selectedAttendance, setSelectedAttendance] = useState(null);
   const checkedInRecords = attendanceRecords.filter((record) => record.checkIn);
-
-  const formatTime = (date) => {
-    if (!date) return "--:--";
-
-    return new Date(date).toLocaleTimeString("en-IN", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-  };
-
-  const getStatusStyle = (status) => {
-    const styles = {
-      PRESENT: "bg-emerald-50 text-emerald-700",
-      LATE: "bg-red-50 text-red-600",
-      HALF_DAY: "bg-amber-50 text-amber-700",
-      ABSENT: "bg-red-50 text-red-600",
-      ON_LEAVE: "bg-blue-50 text-blue-700",
-      HOLIDAY: "bg-purple-50 text-purple-700",
-    };
-
-    return styles[status] || "bg-gray-100 text-gray-600";
-  };
+  const isToday = selectedDate === getDateKeyInTimezone(new Date());
 
   const checkedInEmployeeCount = new Set(
     checkedInRecords.map(
@@ -72,6 +155,7 @@ export function ClockInOut({
   );
 
   return (
+    <>
     <section className="flex h-fit max-h-[calc(100dvh_-_2rem)] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
         <div className="min-w-0">
@@ -79,26 +163,23 @@ export function ClockInOut({
             Clock-In / Out
           </h3>
           <p className="mt-0.5 text-[11px] text-slate-500">
-            Today's employee attendance
+            Employee attendance · {formatStoredDate(selectedDate)}
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
+          <DatePicker
+            value={selectedDate}
+            onChange={onDateChange}
+            ariaLabel="Select attendance date for clock in and out"
+            className="!w-[145px]"
+            inputClassName="!h-9 !min-h-9 !rounded-lg !pl-9 !pr-8 !text-xs"
+          />
           <button
             type="button"
             onClick={onRefresh}
             disabled={loading}
-            aria-label="Show today's employee attendance"
-            className="flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50 sm:px-3"
-          >
-            <CalendarDays size={14} aria-hidden="true" />
-            Today
-          </button>
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            aria-label="Refresh today's employee attendance"
+            aria-label={`Refresh attendance for ${formatStoredDate(selectedDate)}`}
             title="Refresh attendance"
             className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50 hover:text-indigo-700 disabled:opacity-50"
           >
@@ -140,10 +221,10 @@ export function ClockInOut({
           <div className="flex min-h-36 flex-col items-center justify-center py-8 text-center">
             <Users size={30} className="text-slate-300" aria-hidden="true" />
             <p className="mt-3 text-sm font-medium text-slate-700">
-              No attendance records yet today
+              No attendance records for {formatStoredDate(selectedDate)}
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Employee attendance will appear here.
+              Employee attendance for this date will appear here.
             </p>
           </div>
         )}
@@ -169,9 +250,12 @@ export function ClockInOut({
               .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
             return (
-              <article
+              <button
+                type="button"
                 key={record._id}
-                className="flex min-h-[56px] items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 transition hover:border-indigo-200 hover:bg-slate-50/60 sm:gap-3 sm:px-3"
+                onClick={() => setSelectedAttendance(record)}
+                aria-label={`View attendance details for ${employeeName}`}
+                className="flex min-h-[56px] w-full items-center justify-between gap-2.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left transition hover:border-indigo-200 hover:bg-slate-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 sm:gap-3 sm:px-3"
               >
                 <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <EmployeeAvatar
@@ -206,13 +290,14 @@ export function ClockInOut({
                     </span>
                   )}
                 </div>
-              </article>
+              </button>
             );
           })}
 
         {!loading &&
           !error &&
-          checkedInRecords.length === 1 &&
+          isToday &&
+          checkedInRecords.length > 0 &&
           activeEmployeeCount > 0 && (
             <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
               {notCheckedInCount > 0 ? (
@@ -237,12 +322,18 @@ export function ClockInOut({
         </Link>
       </footer>
     </section>
+    <AttendanceDetailsModal
+      record={selectedAttendance}
+      onClose={() => setSelectedAttendance(null)}
+    />
+    </>
   );
 }
 
 export function AttendanceOverviewCard({
-  periodLabel = "Today",
   attendanceRecords = [],
+  selectedDate = "",
+  onDateChange,
   loading = false,
   error = "",
   onRefresh,
@@ -292,21 +383,18 @@ export function AttendanceOverviewCard({
           </h3>
 
           <p className="mt-1 text-xs text-slate-500">
-            Employee attendance summary
+            Employee attendance summary · {formatStoredDate(selectedDate)}
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={loading}
-            aria-label={`Show attendance for ${periodLabel}`}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 hover:text-blue-600 disabled:opacity-50"
-          >
-            <Calendar className="h-3.5 w-3.5 text-slate-500" />
-            {periodLabel}
-          </button>
+          <DatePicker
+            value={selectedDate}
+            onChange={onDateChange}
+            ariaLabel="Select attendance date for overview"
+            className="!w-[145px]"
+            inputClassName="!h-9 !min-h-9 !rounded-lg !pl-9 !pr-8 !text-xs"
+          />
 
           <button
             type="button"

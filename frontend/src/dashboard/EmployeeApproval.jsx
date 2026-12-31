@@ -523,13 +523,7 @@ const EmployeeApproval = () => {
               )}
             </tbody>
           </table>
-        </div>
-
-        {!loading && (
-          <div className="border-t border-slate-100 px-5 py-3 text-xs text-slate-500 sm:px-6">
-            Showing {employees.length} of {pagination.totalItems} pending requests
-          </div>
-        )}
+        </div> 
         <PaginationControls
           pagination={pagination}
           itemLabel="pending requests"

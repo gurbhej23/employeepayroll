@@ -299,25 +299,25 @@ export default function Departments() {
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
-                size="sm"
+                size="icon"
                 onClick={() => setPage((prev) => Math.max(1, prev - 1))}
                 disabled={page === 1 || loading}
-              >
-                <ChevronLeft size={16} />
-                Previous
-              </Button>
+                icon={ChevronLeft}
+                aria-label="Previous page"
+                title="Previous page"
+              />
 
               <Button
                 variant="secondary"
-                size="sm"
+                size="icon"
                 onClick={() =>
                   setPage((prev) => Math.min(totalPages, prev + 1))
                 }
                 disabled={page >= totalPages || loading}
-              >
-                Next
-                <ChevronRight size={16} />
-              </Button>
+                icon={ChevronRight}
+                aria-label="Next page"
+                title="Next page"
+              />
             </div>
           </div>
         )}

@@ -18,7 +18,7 @@ const defaultAttendanceSettings = {
   officeEndTime: "18:00",
   gracePeriodMinutes: 15,
   requiredDailyWorkingHours: 9,
-  halfDayMinimumHours: 4.5,
+  halfDayCheckInCutoff: "13:00",
   attendanceFinalizationTime: "18:15",
   timezone: "Asia/Kolkata",
   workingDays: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"],
@@ -413,17 +413,17 @@ const Settings = () => {
                       }
                     />
                   </Field>
-                  <Field label="Half-Day Minimum Hours" type="number">
+                  <Field label="Half-Day Check-In Cutoff" type="time">
                     <Input
-                      type="number"
-                      min="0.5"
-                      max={attendanceSettings.requiredDailyWorkingHours}
-                      step="0.25"
-                      value={attendanceSettings.halfDayMinimumHours}
+                      type="time"
+                      value={attendanceSettings.halfDayCheckInCutoff}
                       onChange={(event) =>
-                        updateAttendanceSetting("halfDayMinimumHours", event.target.value)
+                        updateAttendanceSetting("halfDayCheckInCutoff", event.target.value)
                       }
                     />
+                    <p className="mt-1 text-xs text-slate-500">
+                      Check-ins after this time are half-day when at least 4.5 hours are worked. Less than 4.5 hours is absent.
+                    </p>
                   </Field>
                   <Field label="Attendance Finalization Time" type="time">
                     <Input

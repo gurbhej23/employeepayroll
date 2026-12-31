@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Button from "./Button";
 
 export default function PaginationControls({
@@ -36,21 +37,23 @@ export default function PaginationControls({
         <Button
           type="button"
           variant="secondary"
-          size="sm"
+          size="icon"
           disabled={loading || currentPage <= 1}
           onClick={() => onPageChange?.(currentPage - 1)}
-        >
-          Previous
-        </Button>
+          icon={ChevronLeft}
+          aria-label="Previous page"
+          title="Previous page"
+        />
         <Button
           type="button"
           variant="secondary"
-          size="sm"
+          size="icon"
           disabled={loading || currentPage >= totalPages}
           onClick={() => onPageChange?.(currentPage + 1)}
-        >
-          Next
-        </Button>
+          icon={ChevronRight}
+          aria-label="Next page"
+          title="Next page"
+        />
       </div>
     </div>
   );

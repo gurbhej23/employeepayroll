@@ -214,7 +214,12 @@ const checkOut = async (req, res) => {
                     earlyLeaveMinutes: metrics.earlyLeaveMinutes,
                     isLate: metrics.isLate,
                     lateMinutes: metrics.lateMinutes,
-                    status: getWorkdayStatus(metrics.workingMinutes, policy)
+                    status: getWorkdayStatus(
+                        metrics.workingMinutes,
+                        metrics.isLate,
+                        policy,
+                        openAttendance.checkIn
+                    )
                 }
             },
             { new: true, runValidators: true }
@@ -448,7 +453,12 @@ const updateAttendance = async (req, res) => {
         if (requestedStatus === "LATE") attendance.status = "PRESENT";
         else if (requestedStatus) attendance.status = requestedStatus;
         else if (nextCheckIn && nextCheckOut && !["ON_LEAVE", "HOLIDAY"].includes(attendance.status)) {
-            attendance.status = getWorkdayStatus(metrics.workingMinutes, policy);
+            attendance.status = getWorkdayStatus(
+                metrics.workingMinutes,
+                metrics.isLate,
+                policy,
+                nextCheckIn
+            );
         }
         attendance.remarks = remarks.trim();
         attendance.attendanceSource = "MANUAL";
@@ -504,7 +514,16 @@ const createManualAttendance = async (req, res) => {
         const requestedStatus = status ? String(status).toUpperCase() : null;
         const recordStatus = requestedStatus === "LATE"
             ? "PRESENT"
-            : requestedStatus || (nextCheckOut ? getWorkdayStatus(metrics.workingMinutes, policy) : "ABSENT");
+            : requestedStatus || (
+                nextCheckOut
+                    ? getWorkdayStatus(
+                        metrics.workingMinutes,
+                        metrics.isLate,
+                        policy,
+                        nextCheckIn
+                    )
+                    : "ABSENT"
+            );
         const record = await Attendance.create({
             employeeId,
             attendanceDate: dateKeyToDate(attendanceDate),

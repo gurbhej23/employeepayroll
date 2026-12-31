@@ -2,7 +2,12 @@ const AttendancePolicy = require("../models/AttendancePolicy");
 const CompanySettings = require("../models/CompanySetting");
 const { getAttendancePolicy } = require("../utils/attendancePolicy");
 
-const TIME_FIELDS = ["officeStartTime", "officeEndTime", "attendanceFinalizationTime"];
+const TIME_FIELDS = [
+    "officeStartTime",
+    "officeEndTime",
+    "attendanceFinalizationTime",
+    "halfDayCheckInCutoff"
+];
 const WEEKDAYS = [
     "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY"
 ];
@@ -27,6 +32,7 @@ const getPublicAttendancePolicy = async (_req, res) => {
                 gracePeriodMinutes: policy.gracePeriodMinutes,
                 requiredDailyWorkingHours: policy.requiredDailyWorkingHours,
                 halfDayMinimumHours: policy.halfDayMinimumHours,
+                halfDayCheckInCutoff: policy.halfDayCheckInCutoff,
                 timezone: policy.timezone,
                 attendanceFinalizationTime: policy.attendanceFinalizationTime,
                 workingDays: policy.workingDays
@@ -43,7 +49,6 @@ const updateAttendanceSettings = async (req, res) => {
             ...TIME_FIELDS,
             "gracePeriodMinutes",
             "requiredDailyWorkingHours",
-            "halfDayMinimumHours",
             "timezone",
             "workingDays"
         ];
@@ -82,18 +87,14 @@ const updateAttendanceSettings = async (req, res) => {
             }
         }
 
-        for (const field of ["requiredDailyWorkingHours", "halfDayMinimumHours"]) {
+        for (const field of ["requiredDailyWorkingHours"]) {
             if (updates[field] !== undefined) updates[field] = Number(updates[field]);
         }
 
         const current = await AttendancePolicy.findOne({ key: "global" });
         const fullDayHours = updates.requiredDailyWorkingHours ?? current?.requiredDailyWorkingHours ?? 9;
-        const halfDayHours = updates.halfDayMinimumHours ?? current?.halfDayMinimumHours ?? 4.5;
         if (!Number.isFinite(fullDayHours) || fullDayHours < 1 || fullDayHours > 24) {
             return res.status(400).json({ success: false, message: "Required daily hours must be between 1 and 24." });
-        }
-        if (!Number.isFinite(halfDayHours) || halfDayHours < 0.5 || halfDayHours >= fullDayHours) {
-            return res.status(400).json({ success: false, message: "Half-day minimum hours must be positive and less than required daily hours." });
         }
 
         if (updates.workingDays !== undefined) {

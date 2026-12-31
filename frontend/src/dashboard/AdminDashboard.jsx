@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LayoutDashboard, RefreshCw, AlertCircle } from "lucide-react";
 
 import api from "../services/api";
 import { useAuth } from "../context/AuthContext";
+import { getDateKeyInTimezone } from "../utils/attendanceTimezone";
 
 import DashboardStats from "../components/dashboard/DashboardStats";
 import PageHeader, { PageHeaderAction } from "../components/ui/PageHeader";
@@ -32,6 +33,10 @@ const AdminDashboard = () => {
   const [attendanceRecords, setAttendanceRecords] = useState([]);
   const [attendanceLoading, setAttendanceLoading] = useState(true);
   const [attendanceError, setAttendanceError] = useState("");
+  const [selectedAttendanceDate, setSelectedAttendanceDate] = useState(() =>
+    getDateKeyInTimezone(new Date()),
+  );
+  const attendanceRequestId = useRef(0);
 
   // --------------------------------
   // FETCH DASHBOARD DATA
@@ -61,37 +66,83 @@ const AdminDashboard = () => {
   }, [accessToken]);
 
   const applyDashboardData = useCallback((data) => {
-    const { attendanceRecords: records, ...stats } = data;
+    const stats = { ...data };
+    delete stats.attendanceRecords;
     setShow(stats);
-    setAttendanceRecords(records);
   }, []);
+
+  const loadAttendanceForDate = useCallback(async (date) => {
+    if (!accessToken || !date) return;
+
+    const requestId = ++attendanceRequestId.current;
+    setAttendanceLoading(true);
+    setAttendanceError("");
+
+    try {
+      const response = await api.get("/attendance/by-date", {
+        headers: { Authorization: `Bearer ${accessToken}` },
+        params: { date },
+      });
+      if (
+        response.data?.success !== true ||
+        !Array.isArray(response.data.attendance)
+      ) {
+        throw new Error(
+          response.data?.message ||
+            "The server returned an unexpected attendance response.",
+        );
+      }
+
+      if (requestId === attendanceRequestId.current) {
+        setAttendanceRecords(response.data.attendance);
+      }
+    } catch (attendanceRequestError) {
+      if (requestId === attendanceRequestId.current) {
+        console.error("Attendance date request failed:", attendanceRequestError);
+        setAttendanceRecords([]);
+        setAttendanceError(
+          attendanceRequestError.response?.data?.message ||
+            attendanceRequestError.message ||
+            "Unable to load attendance for this date.",
+        );
+      }
+    } finally {
+      if (requestId === attendanceRequestId.current) {
+        setAttendanceLoading(false);
+      }
+    }
+  }, [accessToken]);
 
   const refreshDashboardData = useCallback(
     async (refreshStats = true) => {
-      if (refreshStats) {
-        setLoading(true);
-        setError("");
+      if (!refreshStats) {
+        return loadAttendanceForDate(selectedAttendanceDate);
       }
-      setAttendanceLoading(true);
-      setAttendanceError("");
 
+      setLoading(true);
+      setError("");
       try {
+        const attendanceRequest = loadAttendanceForDate(selectedAttendanceDate);
         const data = await requestDashboardData();
         if (data) applyDashboardData(data);
+        await attendanceRequest;
       } catch (dashboardError) {
         console.error("Dashboard error:", dashboardError);
         const message =
           dashboardError.response?.data?.message ||
           dashboardError.message ||
           "Unable to load dashboard information. Please try again.";
-        if (refreshStats) setError(message);
-        setAttendanceError(message);
+        setError(message);
       } finally {
-        if (refreshStats) setLoading(false);
-        setAttendanceLoading(false);
+        setLoading(false);
       }
     },
-    [applyDashboardData, requestDashboardData],
+    [
+      applyDashboardData,
+      loadAttendanceForDate,
+      requestDashboardData,
+      selectedAttendanceDate,
+    ],
   );
 
   // --------------------------------
@@ -108,7 +159,6 @@ const AdminDashboard = () => {
         if (!active || !data) return;
         applyDashboardData(data);
         setError("");
-        setAttendanceError("");
       })
       .catch((error) => {
         if (!active) return;
@@ -118,12 +168,10 @@ const AdminDashboard = () => {
           error.message ||
           "Unable to load dashboard information. Please try again.";
         setError(message);
-        setAttendanceError(message);
       })
       .finally(() => {
         if (active) {
           setLoading(false);
-          setAttendanceLoading(false);
         }
       });
 
@@ -132,13 +180,25 @@ const AdminDashboard = () => {
     };
   }, [accessToken, applyDashboardData, requestDashboardData]);
 
-  // --------------------------------
-  // CURRENT DATE
-  // --------------------------------
+  useEffect(() => {
+    if (!accessToken) return undefined;
 
-  // --------------------------------
-  // RETURN
-  // --------------------------------
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) loadAttendanceForDate(selectedAttendanceDate);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, loadAttendanceForDate, selectedAttendanceDate]);
+
+  const handleAttendanceDateChange = useCallback((date) => {
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    attendanceRequestId.current += 1;
+    setAttendanceRecords([]);
+    setSelectedAttendanceDate(date);
+  }, []);
 
   return (
     <div className="min-w-0 space-y-7">
@@ -225,6 +285,8 @@ const AdminDashboard = () => {
           <div className="min-w-0">
             <AttendanceOverviewCard
               attendanceRecords={attendanceRecords}
+              selectedDate={selectedAttendanceDate}
+              onDateChange={handleAttendanceDateChange}
               loading={attendanceLoading}
               error={attendanceError}
               onRefresh={() => refreshDashboardData(false)}
@@ -235,6 +297,8 @@ const AdminDashboard = () => {
             <ClockInOut
               activeEmployeeCount={show.activeEmployee}
               attendanceRecords={attendanceRecords}
+              selectedDate={selectedAttendanceDate}
+              onDateChange={handleAttendanceDateChange}
               loading={attendanceLoading}
               error={attendanceError}
               onRefresh={() => refreshDashboardData(false)}

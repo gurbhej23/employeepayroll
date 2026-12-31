@@ -24,6 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import useUrlQueryState from "../../hooks/useUrlQueryState";
 import {
   ConfirmDialog,
+  Button,
   DatePicker,
   IconButton,
   Select,
@@ -859,27 +860,31 @@ const Holidays = () => {
             </p>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={() => setPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <ChevronLeft />
-              </button>
+                aria-label="Previous holidays page"
+                title="Previous page"
+                variant="secondary"
+                size="icon"
+                icon={ChevronLeft}
+              />
 
               <span className="text-sm text-slate-600">
                 Page {currentPage} of {totalPages}
               </span>
 
-              <button
+              <Button
                 type="button"
                 onClick={() => setPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <ChevronRight size={15} />
-              </button>
+                aria-label="Next holidays page"
+                title="Next page"
+                variant="secondary"
+                size="icon"
+                icon={ChevronRight}
+              />
             </div>
           </div>
         )}

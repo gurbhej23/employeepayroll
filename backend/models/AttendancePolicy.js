@@ -34,6 +34,10 @@ const attendancePolicySchema = new mongoose.Schema(
             min: 0.5,
             max: 23.99
         },
+        halfDayCheckInCutoff: {
+            type: String,
+            default: "13:00"
+        },
         timezone: {
             type: String,
             default: "Asia/Kolkata",

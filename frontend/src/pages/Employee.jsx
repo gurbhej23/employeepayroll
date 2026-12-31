@@ -19,6 +19,8 @@ import {
   User,
   LockKeyhole,
   Camera,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 import api from "../services/api";
@@ -1194,26 +1196,28 @@ const Employees = () => {
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
+                size="icon"
                 disabled={pageLoading || (showDeleted ? deletedPagination.currentPage <= 1 : !pagination.hasPrevPage)}
                 onClick={() => showDeleted
                   ? setUrlState("deletedPage", deletedPagination.currentPage - 1)
                   : setUrlState("page", pagination.currentPage - 1)}
-              >
-                Previous
-              </Button>
+                icon={ChevronLeft}
+                aria-label="Previous page"
+                title="Previous page"
+              />
 
               <Button
                 type="button"
                 variant="secondary"
-                size="sm"
+                size="icon"
                 disabled={pageLoading || (showDeleted ? deletedPagination.currentPage >= deletedPagination.totalPages : !pagination.hasNextPage)}
                 onClick={() => showDeleted
                   ? setUrlState("deletedPage", deletedPagination.currentPage + 1)
                   : setUrlState("page", pagination.currentPage + 1)}
-              >
-                Next
-              </Button>
+                icon={ChevronRight}
+                aria-label="Next page"
+                title="Next page"
+              />
             </div>
         </div>
       </Card>

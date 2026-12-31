@@ -7,6 +7,7 @@ const DEFAULT_POLICY = Object.freeze({
     gracePeriodMinutes: 15,
     requiredDailyWorkingHours: 9,
     halfDayMinimumHours: 4.5,
+    halfDayCheckInCutoff: "13:00",
     timezone: "Asia/Kolkata",
     attendanceFinalizationTime: "18:15",
     workingDays: ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"]
@@ -121,17 +122,25 @@ const calculateWorkMetrics = (checkIn, checkOut, policy) => {
     };
 };
 
-const getWorkdayStatus = (workingMinutes, isLate, policy) => {
+const getWorkdayStatus = (workingMinutes, isLate, policy, checkIn = null) => {
     const fullDayMinutes = Math.round(
         Number(policy.requiredDailyWorkingHours) * 60
     );
 
-    const halfDayMinutes = Math.round(
-        Number(policy.halfDayMinimumHours) * 60
-    );
+    const halfDayMinutes = Math.round(DEFAULT_POLICY.halfDayMinimumHours * 60);
 
     if (workingMinutes < halfDayMinutes) {
         return "ABSENT";
+    }
+
+    const checkInSeconds = checkIn
+        ? getLocalSecondsOfDay(checkIn, policy.timezone)
+        : null;
+    const halfDayCutoff = parseTimeToSeconds(
+        policy.halfDayCheckInCutoff || DEFAULT_POLICY.halfDayCheckInCutoff
+    );
+    if (checkInSeconds !== null && halfDayCutoff !== null && checkInSeconds > halfDayCutoff) {
+        return "HALF_DAY";
     }
 
     if (workingMinutes < fullDayMinutes) {

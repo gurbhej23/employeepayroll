@@ -204,7 +204,12 @@ const Holidays = () => {
 
   const [holidays, setHolidays] = useState([]);
   const [tableHolidays, setTableHolidays] = useState([]);
-  const [pagination, setPagination] = useState({ currentPage: 1, limit: PAGE_SIZE, totalItems: 0, totalPages: 0 });
+  const [pagination, setPagination] = useState({
+    currentPage: 1,
+    limit: PAGE_SIZE,
+    totalItems: 0,
+    totalPages: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -267,12 +272,14 @@ const Holidays = () => {
 
       setHolidays(allResponse.data.holidays || []);
       setTableHolidays(pageResponse.data.holidays || []);
-      setPagination(pageResponse.data.pagination || {
-        currentPage: page,
-        limit: PAGE_SIZE,
-        totalItems: pageResponse.data.count || 0,
-        totalPages: Math.ceil((pageResponse.data.count || 0) / PAGE_SIZE),
-      });
+      setPagination(
+        pageResponse.data.pagination || {
+          currentPage: page,
+          limit: PAGE_SIZE,
+          totalItems: pageResponse.data.count || 0,
+          totalPages: Math.ceil((pageResponse.data.count || 0) / PAGE_SIZE),
+        },
+      );
     } catch (error) {
       console.error("Fetch holidays error:", error);
       showMessage(getErrorMessage(error), "error");
@@ -631,7 +638,7 @@ const Holidays = () => {
               </p>
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3"> 
+            <div className="flex flex-col sm:flex-row gap-3">
               {/* SEARCH */}
               <div className="relative">
                 <Search

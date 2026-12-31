@@ -82,7 +82,7 @@ html:has(.payroll-modal-backdrop) {
   inset: -12px;
   isolation: isolate;
   overscroll-behavior: contain;
-  background-color: rgb(15 23 42 / 55%);
+  background-color: rgb(15 23 42 / 90%);
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
 }

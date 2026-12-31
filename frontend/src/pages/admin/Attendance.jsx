@@ -734,14 +734,12 @@ const Attendance = () => {
       {selectedAttendance && !showEditModal && (
         <div
           className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedAttendance(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="attendance-details-title"
             className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4 sm:px-6">
@@ -952,14 +950,12 @@ const Attendance = () => {
       {showEditModal && selectedAttendance && (
         <div
           className="payroll-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5"
-          onClick={closeEditModal}
         >
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="edit-attendance-title"
             className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-4 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5">
               <div className="flex min-w-0 items-center gap-3">

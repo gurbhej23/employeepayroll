@@ -2,7 +2,7 @@ import { useState } from "react";
 import loginBg from "../assets/images/adminpanel.jpeg";
 import { Eye, EyeOff } from "lucide-react";
 import { loginAdmin } from "../services/authService";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 
 export default function AdminLogin() {
@@ -124,12 +124,12 @@ export default function AdminLogin() {
                 >
                   Password
                 </label>
-                <a
-                  href="#forgot"
+                <Link
+                  to="/forgot-password"
                   className="text-xs font-medium text-indigo-600 hover:text-indigo-500"
                 >
                   Forgot password?
-                </a>
+                </Link>
               </div>
               <div className="relative mt-1.5">
                 <input

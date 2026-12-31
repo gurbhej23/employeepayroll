@@ -73,7 +73,13 @@ body:has(.payroll-modal-backdrop) {
   overscroll-behavior: none;
 }
 
+html:has(.payroll-modal-backdrop) {
+  scrollbar-gutter: auto;
+}
+
 .payroll-modal-backdrop {
+  position: fixed;
+  inset: -12px;
   isolation: isolate;
   overscroll-behavior: contain;
   background-color: rgb(15 23 42 / 55%);

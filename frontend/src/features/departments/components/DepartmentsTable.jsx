@@ -7,10 +7,7 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import {
-  DataTable,
-  StatusBadge,
-} from "../../../components/ui";
+import { DataTable, StatusBadge } from "../../../components/ui";
 import EmployeeAvatar from "../../../components/EmployeeAvatar";
 
 function DepartmentsTable({
@@ -33,10 +30,10 @@ function DepartmentsTable({
     <DataTable minWidth="min-w-[850px]">
       <thead className="bg-slate-50">
         <tr className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <th className="px-6 py-4">Department Head</th>
           <th className="px-6 py-4">Department</th>
           <th className="px-6 py-4">Code</th>
           <th className="px-6 py-4">Location</th>
-          <th className="px-6 py-4">Department Head</th>
           <th className="px-6 py-4">Status</th>
           <th className="px-6 py-4 text-right">Actions</th>
         </tr>
@@ -71,10 +68,28 @@ function DepartmentsTable({
             const head = department.departmentHead;
 
             return (
-              <tr
-                key={department._id}
-                className="transition hover:bg-slate-50"
-              >
+              <tr key={department._id} className="transition hover:bg-slate-50">
+                <td className="px-6 py-4">
+                  {head ? (
+                    <div className="flex min-w-0 items-center justify-center gap-2.5">
+                      <EmployeeAvatar
+                        employee={head}
+                        className="h-9 w-9 rounded-full text-xs"
+                      />
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-700">
+                          {head.personalInfo?.firstName}{" "}
+                          {head.personalInfo?.lastName}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">
+                          {head.employmentInfo?.employeeCode || ""}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <span className="text-sm text-slate-400">Not assigned</span>
+                  )}
+                </td>
                 <td className="px-6 py-4">
                   <div className="flex items-center justify-center gap-3">
                     <div>
@@ -99,28 +114,6 @@ function DepartmentsTable({
                     <MapPin size={15} className="text-slate-400" />
                     {department.location || "Not specified"}
                   </div>
-                </td>
-
-                <td className="px-6 py-4">
-                  {head ? (
-                    <div className="flex min-w-0 items-center justify-center gap-2.5">
-                      <EmployeeAvatar
-                        employee={head}
-                        className="h-9 w-9 rounded-full text-xs"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-700">
-                          {head.personalInfo?.firstName}{" "}
-                          {head.personalInfo?.lastName}
-                        </p>
-                        <p className="mt-1 text-xs text-slate-400">
-                          {head.employmentInfo?.employeeCode || ""}
-                        </p>
-                      </div>
-                    </div>
-                  ) : (
-                    <span className="text-sm text-slate-400">Not assigned</span>
-                  )}
                 </td>
 
                 <td className="px-6 py-4">

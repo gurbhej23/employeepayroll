@@ -229,7 +229,6 @@ export default function Departments() {
           icon={XCircle}
           color="bg-amber-50 text-amber-600"
         />
-
         <StatCard
           title="Department Heads"
           value={stats.assigned}

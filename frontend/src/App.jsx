@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 
 import Login from "./pages/Login";
+import PasswordRecovery from "./pages/PasswordRecovery";
 
 import AdminDashboard from "./dashboard/AdminDashboard";
 import HrDashboard from "./dashboard/HrDashboard";
@@ -40,6 +41,8 @@ function App() {
     <Routes>
       {/* Common Login */}
       <Route path="/" element={<Login />} />
+      <Route path="/forgot-password" element={<PasswordRecovery />} />
+      <Route path="/reset-password/:token" element={<PasswordRecovery />} />
 
       {/* Admin Routes */}
       <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>

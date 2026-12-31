@@ -1,9 +1,136 @@
 
 const bcrypt = require("bcryptjs");
+const crypto = require("crypto");
 
 const User = require("../models/User");
 const generateTokens = require("../utils/generateToken");
 const Role = require("../models/Role")
+const { sendEmail } = require("../config/mailer");
+
+const DEFAULT_FRONTEND_URL = "https://frontend-lfl4.vercel.app";
+
+const hashResetToken = (token) =>
+    crypto.createHash("sha256").update(token).digest("hex");
+
+const requestPasswordReset = async (req, res) => {
+    try {
+        const { email } = req.body;
+
+        if (typeof email !== "string" || !email.trim()) {
+            return res.status(400).json({
+                success: false,
+                message: "A valid email address is required"
+            });
+        }
+
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await User.findOne({ email: normalizedEmail });
+
+        if (!user) {
+            return res.status(200).json({
+                success: true,
+                message: "If an account exists for that email, a reset link will be sent."
+            });
+        }
+
+        const frontendUrl = process.env.FRONTEND_URL || DEFAULT_FRONTEND_URL;
+
+        const token = crypto.randomBytes(32).toString("hex");
+        user.passwordResetTokenHash = hashResetToken(token);
+        user.passwordResetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
+        await user.save();
+
+        const resetUrl = `${frontendUrl.replace(/\/+$/, "")}/reset-password/${token}`;
+        await sendEmail({
+            to: user.email,
+            subject: "Reset your PayrollPro password",
+            html: `
+                <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#0f172a">
+                    <h2 style="margin-bottom:8px">Reset your password</h2>
+                    <p>We received a request to reset the password for your PayrollPro account.</p>
+                    <p><a href="${resetUrl}" style="display:inline-block;padding:12px 20px;background:#4f46e5;color:#ffffff;text-decoration:none;border-radius:8px">Choose a new password</a></p>
+                    <p>This link expires in 1 hour and can only be used once. If you did not request a reset, you can ignore this email.</p>
+                </div>
+            `
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: "If an account exists for that email, a reset link will be sent."
+        });
+    } catch (error) {
+        console.error("Password reset request failed:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to send a password reset link right now. Please try again later."
+        });
+    }
+};
+
+const resetPassword = async (req, res) => {
+    try {
+        const { token } = req.params;
+        const { newPassword, confirmPassword } = req.body;
+
+        if (typeof token !== "string" || !/^[a-f0-9]{64}$/i.test(token)) {
+            return res.status(400).json({
+                success: false,
+                message: "This password reset link is invalid or has expired."
+            });
+        }
+
+        if (typeof newPassword !== "string" || newPassword.length < 8) {
+            return res.status(400).json({
+                success: false,
+                message: "Password must be at least 8 characters."
+            });
+        }
+
+        if (newPassword !== confirmPassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Passwords do not match."
+            });
+        }
+
+        const user = await User.findOne({
+            passwordResetTokenHash: hashResetToken(token),
+            passwordResetExpiresAt: { $gt: new Date() }
+        }).select("+passwordResetTokenHash +passwordResetExpiresAt +passwordHash");
+
+        if (!user) {
+            return res.status(400).json({
+                success: false,
+                message: "This password reset link is invalid or has expired."
+            });
+        }
+
+        const isSamePassword = await bcrypt.compare(newPassword, user.passwordHash);
+        if (isSamePassword) {
+            return res.status(400).json({
+                success: false,
+                message: "Choose a password different from your current password."
+            });
+        }
+
+        user.passwordHash = await bcrypt.hash(newPassword, 12);
+        user.mustChangePassword = false;
+        user.passwordResetTokenHash = null;
+        user.passwordResetExpiresAt = null;
+        await user.save();
+
+        return res.status(200).json({
+            success: true,
+            message: "Password reset successfully. You can now sign in."
+        });
+    } catch (error) {
+        console.error("Password reset failed:", error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to reset your password right now. Please try again later."
+        });
+    }
+};
 
 
 const login = async (req, res) => {
@@ -180,4 +307,9 @@ const changePassword = async (req, res) => {
     }
 };
 
-module.exports = { login, changePassword };
+module.exports = {
+    login,
+    changePassword,
+    requestPasswordReset,
+    resetPassword
+};

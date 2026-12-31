@@ -271,7 +271,13 @@ table td {
 
 @media print {
   @page {
+    size: A4 portrait;
     margin: 12mm;
+  }
+
+  body:has(.payslip-print-panel) {
+    background: #fff !important;
+    color: #0f172a !important;
   }
 
   body:has(.payslip-print-panel) #root {
@@ -319,5 +325,13 @@ table td {
 
   .payslip-print-document {
     padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .payslip-print-document > div,
+  .payslip-print-document > section {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
   }
 }

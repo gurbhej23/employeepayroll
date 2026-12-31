@@ -32,6 +32,9 @@ const formatCurrency = (amount) =>
     maximumFractionDigits: 2,
   }).format(Number(amount) || 0);
 
+const formatDayCount = (value) =>
+  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 1 }).format(Number(value) || 0);
+
 const formatDate = (value) => {
   if (!value) return "Not available";
   const date = new Date(value);
@@ -73,9 +76,9 @@ const PayslipLine = ({ label, value, bold = false, negative = false }) => (
 );
 
 const AttendanceTile = ({ label, value }) => (
-  <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-center">
-    <p className="text-xl font-bold tabular-nums text-slate-900">{value ?? 0}</p>
-    <p className="mt-1 text-xs text-slate-500">{label}</p>
+  <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-center shadow-sm transition hover:border-indigo-200 hover:bg-indigo-50/40">
+    <p className="text-2xl font-bold tabular-nums text-slate-900">{formatDayCount(value)}</p>
+    <p className="mt-1 text-xs font-medium text-slate-500">{label}</p>
   </div>
 );
 
@@ -88,6 +91,15 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
     0,
     totalDeductions - unpaidLeaveDeduction - unpaidAbsenceDeduction,
   );
+  const totalWorkingDays = Number(payslip.totalWorkingDays) || 0;
+  const presentDays = Number(payslip.presentDays) || 0;
+  const unpaidAbsenceDays = Number(payslip.unpaidAbsenceDays) || 0;
+  const paidLeaveDays = Number(payslip.paidLeaveDays) || 0;
+  const unpaidLeaveDays = Number(payslip.unpaidLeaveDays) || 0;
+  const accountedAttendanceDays =
+    presentDays + unpaidAbsenceDays + paidLeaveDays + unpaidLeaveDays;
+  const attendanceMismatch =
+    totalWorkingDays > 0 && Math.abs(totalWorkingDays - accountedAttendanceDays) > 0.01;
 
   return (
     <ModalShell
@@ -119,17 +131,25 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
         </div>
       }
     >
-      <article id="payslip-print" className="payslip-print-document space-y-6 px-5 py-5 sm:px-7">
-        <div className="flex flex-col justify-between gap-4 border-b border-slate-200 pb-5 sm:flex-row sm:items-start">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-indigo-600">Employee Payroll System</p>
-            <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-950">PAYSLIP</h2>
-            <p className="mt-1 text-sm text-slate-500">Monthly salary statement</p>
-          </div>
-          <div className="sm:text-right">
-            <p className="text-sm font-semibold text-slate-800">{getMonthName(payslip.month, payslip.year)}</p>
-            <p className="mt-1 text-xs text-slate-500">Generated {formatDate(payslip.createdAt)}</p>
-            <div className="mt-2 sm:flex sm:justify-end"><StatusBadge status={payslip.status} indicator="icon" /></div>
+      <article id="payslip-print" className="payslip-print-document space-y-5 px-5 py-5 sm:px-7">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-5 text-white sm:p-6">
+          <div aria-hidden="true" className="absolute -right-12 -top-20 h-56 w-56 rounded-full bg-indigo-500/20 blur-3xl" />
+          <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+            <div className="flex items-start gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-indigo-200">
+                <Receipt size={23} />
+              </span>
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-200">Employee Payroll System</p>
+                <h2 className="mt-1 text-2xl font-extrabold tracking-tight">Salary statement</h2>
+                <p className="mt-1 text-sm text-slate-300">Saved payroll record</p>
+              </div>
+            </div>
+            <div className="sm:text-right">
+              <p className="text-base font-bold">{getMonthName(payslip.month, payslip.year)}</p>
+              <p className="mt-1 text-xs text-slate-300">Generated {formatDate(payslip.createdAt)}</p>
+              <div className="mt-3 sm:flex sm:justify-end"><StatusBadge status={payslip.status} indicator="icon" /></div>
+            </div>
           </div>
         </div>
 
@@ -172,18 +192,46 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
         </section>
 
         <section>
-          <h3 className="mb-3 text-sm font-bold text-slate-900">Attendance summary</h3>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Attendance summary</h3>
+              <p className="mt-1 text-xs text-slate-500">Counts copied from this saved payroll record.</p>
+            </div>
+            {totalWorkingDays > 0 && (
+              <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
+                attendanceMismatch
+                  ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"
+                  : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+              }`}>
+                {attendanceMismatch ? "Review required" : "Reconciled"}
+              </span>
+            )}
+          </div>
+          {attendanceMismatch && (
+            <div role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <p className="font-semibold">Attendance totals do not reconcile.</p>
+              <p className="mt-1 leading-5">
+                {formatDayCount(accountedAttendanceDays)} of {formatDayCount(totalWorkingDays)} scheduled days are accounted for.
+                This slip keeps the saved values unchanged; ask payroll to verify this period.
+              </p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <AttendanceTile label="Working days" value={payslip.totalWorkingDays} />
-            <AttendanceTile label="Present days" value={payslip.presentDays} />
+            <AttendanceTile label="Scheduled days" value={totalWorkingDays} />
+            <AttendanceTile label="Present days" value={presentDays} />
             <AttendanceTile label="Half days" value={payslip.halfDays} />
             <AttendanceTile label="Absent days" value={payslip.absentDays} />
-            <AttendanceTile label="Paid leave" value={payslip.paidLeaveDays} />
-            <AttendanceTile label="Unpaid leave" value={payslip.unpaidLeaveDays} />
+            <AttendanceTile label="Paid leave" value={paidLeaveDays} />
+            <AttendanceTile label="Unpaid leave" value={unpaidLeaveDays} />
+            <AttendanceTile label="Deductible absence days" value={unpaidAbsenceDays} />
           </div>
+          <p className="mt-3 text-xs text-slate-500">
+            Accounted days: <span className="font-semibold tabular-nums text-slate-700">{formatDayCount(accountedAttendanceDays)} / {formatDayCount(totalWorkingDays)}</span>
+            <span className="ml-1">(present + deductible absence + leave)</span>
+          </p>
         </section>
 
-        <section className="rounded-2xl border border-indigo-200 bg-indigo-50/80 p-5">
+        <section className="rounded-2xl border border-indigo-200 bg-gradient-to-br from-indigo-50 to-white p-5 shadow-sm">
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <p className="text-sm font-semibold text-indigo-700">Net salary</p>
@@ -195,7 +243,9 @@ const PayslipModal = ({ payslip, user, onClose, onPrint }) => {
           </div>
         </section>
 
-        <p className="text-center text-xs text-slate-400">This is a computer-generated payslip.</p>
+        <p className="border-t border-slate-100 pt-4 text-center text-xs leading-5 text-slate-500">
+          Printed from the saved payroll record. Values are not recalculated when this slip is printed.
+        </p>
       </article>
     </ModalShell>
   );

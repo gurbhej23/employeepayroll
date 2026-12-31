@@ -155,7 +155,7 @@ function ModalHeader({ eyebrow, title, subtitle, onClose }) {
 // Generate Payroll Modal
 // --------------------------------------------------
 
-function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving }) {
+function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving, loading }) {
   const currentMonth = String(new Date().getMonth() + 1);
   const currentYear = String(new Date().getFullYear());
 
@@ -242,6 +242,7 @@ function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving }) {
               onChange={(employeeId) =>
                 setForm((previous) => ({ ...previous, employeeId }))
               }
+              disabled={loading || employees.length === 0}
               options={[
                 { value: "", label: "Choose employee" },
                 ...employees.map((employee) => ({
@@ -250,6 +251,17 @@ function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving }) {
                 })),
               ]}
             />
+            {loading ? (
+              <p className="mt-2 text-xs text-slate-500">Loading approved employees...</p>
+            ) : employees.length === 0 ? (
+              <p role="status" className="mt-2 text-xs leading-5 text-amber-700">
+                No approved employees are available. Approve an employee first; an active salary structure is also required to generate payroll.
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-slate-500">
+                Only approved employees are listed. Each employee also needs an active salary structure.
+              </p>
+            )}
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -306,7 +318,7 @@ function GeneratePayrollModal({ open, onClose, onSubmit, employees, saving }) {
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || loading || employees.length === 0}
               className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
             >
               <Plus size={17} />
@@ -1134,7 +1146,7 @@ export default function Payroll() {
             <h3 className="mt-4 font-bold text-slate-900">
               No payroll records found
             </h3>
-            <p className="mt-2 max-w-sm text-sm text-slate-400">
+            <p className="my-2 max-w-sm text-sm text-slate-400">
               Try changing your filters or generate a payroll record for an
               approved employee.
             </p>
@@ -1143,6 +1155,7 @@ export default function Payroll() {
                 variant="primary"
                 size="sm"
                 onClick={() => setShowGenerate(true)}
+                className="mt-2"
               >
                 <Plus size={17} />
                 Generate First Payroll
@@ -1439,19 +1452,7 @@ export default function Payroll() {
               </tbody>
             </DataTable>
           </>
-        )}
-
-        {!loading && filteredPayrolls.length > 0 && (
-          <div className="flex flex-col justify-between gap-2 border-t border-slate-100 px-6 py-4 text-xs text-slate-400 sm:flex-row sm:items-center">
-            <span>
-              Showing {filteredPayrolls.length} of {payrolls.length} payroll
-              record(s)
-            </span>
-            <span className="flex items-center gap-1">
-              Payroll Management <span>›</span> Payroll Records
-            </span>
-          </div>
-        )}
+        )} 
         {!loading && (
           <PaginationControls
             pagination={pagination}
@@ -1469,6 +1470,7 @@ export default function Payroll() {
         onSubmit={handleGenerate}
         employees={employees}
         saving={processing}
+        loading={loading}
       />
 
       {/* Payment Modal */}

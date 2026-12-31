@@ -8,7 +8,7 @@ const { sendEmail } = require("../config/mailer");
 const { getPagination, getPaginationMeta } = require("../utils/pagination");
 
 const EMPLOYEE_DIRECTORY_PROJECTION =
-    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentStatus profileImage";
+    "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentStatus profileImage approvalStatus";
 const EMPLOYEE_LIST_PROJECTION =
     "personalInfo.firstName personalInfo.middleName personalInfo.lastName personalInfo.workEmail personalInfo.phone employmentInfo.employeeCode employmentInfo.departmentId employmentInfo.designation employmentInfo.employmentType employmentInfo.employmentStatus employmentInfo.joiningDate profileImage approvalStatus";
 const EMPLOYEE_APPROVAL_PROJECTION =
